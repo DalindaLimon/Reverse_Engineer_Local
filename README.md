@@ -19,6 +19,7 @@ Close the window           →  model, agents and tools stop, VRAM and RAM are f
 - **Control panel** (one HTML page, works offline):
   - Start, restart and shut down the model; see live writing and reading speed, VRAM and RAM.
   - A **RAM limit slider** caps how much memory the AI may take and picks the context size to match.
+  - A **model picker** scans any folder for GGUF models, including split ones, and switches between them with one click.
   - **Dashboards & tools:** one-click cards for the chat, both OpenCode agents, metrics, health, docs, Ghidra, x64dbg and a terminal.
   - Copy-ready connection details for other apps, the server log and a one-click health check.
   - **Colors, look and spacing** from a small button in the corner: 5 color themes × 3 looks × 3 spacings.
@@ -50,9 +51,12 @@ This is what it was built and measured on. The default settings are tuned for it
 | Disk | SATA SSD |
 | Model | [Qwen4-35B-A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF), Unsloth UD-Q4_K_XL GGUF (36 GB) |
 
-**Using a different model:** install with `-NoModel`, put your GGUF file(s) in `models\`, and set `$Model` and `$Alias` in
-`config.ps1`. Any model llama.cpp can run will work. The RAM/context tiers and speed estimates in the panel were measured with
-the model above, so treat them as a rough guide; `dev\memprobe.ps1` re-measures them for your setup.
+**Using other models:** any GGUF model works. Drop it into `models\` (or anywhere else), and the panel's **Models** card
+finds it. Pick another folder by typing it in or with **Browse…**, then click **Use this**; while a model runs, the button
+switches models directly. Split models and half-finished downloads are recognized. Install with `-NoModel` to skip the tested
+model entirely. Other models run with general settings plus the sampling defaults stored in the GGUF; you can add per-model
+flags in `config.ps1` (`$ModelProfiles`). The panel's speed estimates were measured with the model above, so for other
+models it says "not measured"; `dev\memprobe.ps1` re-measures them for your setup.
 
 ### Speed on the tested setup
 
