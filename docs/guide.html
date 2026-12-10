@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local LLM: user guide</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// Same colors / look as the panel (saved by its bottom-left widget; this page shares its storage).
+(function () {
+  var pick = function (k, ok, d) { try { var v = localStorage.getItem(k); return ok.indexOf(v) >= 0 ? v : d; } catch (e) { return d; } };
+  document.documentElement.className = 'th-' + pick('llmTheme', ['graphite', 'paper', 'phosphor', 'midnight', 'dusk'], 'graphite') +
+    ' lk-' + pick('llmLook', ['soft', 'sharp', 'terminal'], 'soft');
+})();
+</script>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --line:#262b36; --text:#e6e8ee; --muted:#8b93a7; --green:#3ecf8e; --amber:#f5b942; --red:#ef5b5b; --blue:#5b9cf5; --sunk:#0b0d11; --text2:#d5d9e3; }
+  html.th-paper    { --bg:#f4f3ef; --card:#ffffff; --line:#dedad0; --text:#1b1c1f; --muted:#5d6069; --green:#17804a; --amber:#9a5a00; --red:#c22f3c; --blue:#2c58cf; --sunk:#efede7; --text2:#2a2c31; }
+  html.th-phosphor { --bg:#070b07; --card:#0d150d; --line:#213621; --text:#c9f5c4; --muted:#80ad7c; --green:#5cf26a; --amber:#e6c84b; --red:#ff6b5e; --blue:#5cf26a; --sunk:#050805; --text2:#b5e6b0; }
+  html.th-midnight { --bg:#0a0f1e; --card:#111a30; --line:#26324f; --text:#e8edf8; --muted:#98a6c4; --green:#4fd1a5; --amber:#ffb547; --red:#ff6b7a; --blue:#ffb547; --sunk:#070b17; --text2:#d3dbec; }
+  html.th-dusk     { --bg:#13101a; --card:#1b1725; --line:#352e47; --text:#eee9f7; --muted:#a9a0bf; --green:#6ad7a3; --amber:#f2b35b; --red:#ff7a8a; --blue:#c39bff; --sunk:#0e0b14; --text2:#ddd6ea; }
+  html.lk-terminal body { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 system-ui,"Segoe UI",sans-serif; }
+  .wrap { display:grid; grid-template-columns: 240px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
+  nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 28px 18px; border-right: 1px solid var(--line); font-size: 13.5px; }
+  nav b { display:block; margin-bottom: 10px; font-size: 15px; }
+  nav a { display:block; color: var(--muted); text-decoration:none; padding: 3px 0; }
+  nav a:hover { color: var(--text); }
+  main { padding: 28px 40px 80px; min-width: 0; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 48px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 26px 0 6px; }
+  p, li { color: var(--text2); }
+  a { color: var(--blue); }
+  .lead { color: var(--muted); font-size: 16px; margin-bottom: 24px; }
+  code, kbd { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background:var(--sunk); border:1px solid var(--line); padding: 1px 6px; border-radius: 5px; }
+  pre { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background:var(--sunk); border:1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  .box { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 8px; padding: 12px 16px; margin: 14px 0; }
+  .box.warn { border-left-color: var(--amber); }
+  .box.danger { border-left-color: var(--red); }
+  .box.ok { border-left-color: var(--green); }
+  .box p { margin: 4px 0; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps li { counter-increment: s; position: relative; padding-left: 40px; margin: 12px 0; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: var(--bg); font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+  .diagram { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.45; white-space: pre; background:var(--sunk); border:1px solid var(--line); border-radius: 8px; padding: 14px; overflow-x: auto; color: var(--text2); }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 20px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <b>Local LLM guide</b>
+  <a href="#overview">What this is</a>
+  <a href="#quickstart">Quick start</a>
+  <a href="#onoff">Turning it on and off</a>
+  <a href="#panel">The control panel</a>
+  <a href="#models">Using other models</a>
+  <a href="#ram">RAM limit and context</a>
+  <a href="#chat">Chatting and connecting apps</a>
+  <a href="#coding">Coding agents</a>
+  <a href="#re">Reverse engineering</a>
+  <a href="#gaming">Gaming checklist</a>
+  <a href="#lan">Using it from other devices</a>
+  <a href="#perf">Speed and what to expect</a>
+  <a href="#trouble">Troubleshooting</a>
+  <a href="#files">Files and folders</a>
+  <a href="#maint">Updating and uninstalling</a>
+  <a href="#glossary">Glossary</a>
+  <a href="developer.html" style="margin-top:10px">Developer docs →</a>
+</nav>
+<main>
+
+<h1>Local LLM: user guide</h1>
+<p class="lead">A private AI model that runs entirely on this PC, with coding and reverse-engineering agents that use it.
+Nothing is sent to the internet, and nothing runs unless you start it.</p>
+
+<!-- ============================================================ -->
+<h2 id="overview">What this is</h2>
+<p>The setup has three layers:</p>
+<div class="diagram">  You ──► Control panel (browser, localhost:8079)        start / stop / RAM limit / status
+              │
+              ▼
+          Model server (llama.cpp, localhost:8080)         Qwen4-35B-A3B on the RTX 4070 + system RAM
+              ▲                 ▲                ▲
+              │                 │                │
+     Built-in chat       Coding agents      RE agent ──► Ghidra / radare2 / x64dbg
+     (browser)           opencode, qwen     opencode-re   (via MCP tool bridges)</div>
+<ul>
+  <li><b>The model</b> is <i>Qwen4-35B-A3B</i>, a "mixture of experts" model. It has 35 billion parameters, but only about
+      3 billion are used per word, which is why a 12 GB GPU can run it. Parts that don't fit in VRAM live in system RAM.</li>
+  <li><b>The model server</b> (<code>llama-server</code>) loads the model and offers the same kind of API as OpenAI or Anthropic,
+      so most AI apps can use it.</li>
+  <li><b>The control panel</b> is a small web page for starting, stopping and tuning the server.</li>
+  <li><b>The agents</b> are programs that use the model to do work: edit code, run commands, or drive Ghidra to analyze a binary.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="quickstart">Quick start</h2>
+<ol class="steps">
+  <li>Double-click <b>LLM Server</b> on the desktop. A black window called <i>Local LLM</i> opens, and your browser opens the control panel.</li>
+  <li>Wait until the panel shows <b>● Ready</b> (about 20–60 seconds).</li>
+  <li>Under <b>Dashboards &amp; tools</b>, click <b>Open ↗</b> on the <b>Chat</b> card to talk to the model in the browser, or start an agent from the same section.</li>
+  <li>When you're done, <b>close the black window</b>. Everything stops and all memory is freed.</li>
+</ol>
+<div class="box ok"><p><b>One rule to remember:</b> if the <i>Local LLM</i> window is open, the AI is on. If it's closed, everything is off.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="onoff">Turning it on and off</h2>
+<h3>On</h3>
+<p>Use <b>LLM Server</b> on the desktop, or <b>LLM Server</b> in the Start menu. Both run <code>LLM Server.bat</code> in the install folder.
+It starts the control panel and loads the model with your saved RAM setting.</p>
+<p>To open the panel <i>without</i> loading the model, for example to change the RAM limit first, run this in a terminal:</p>
+<pre>"LLM Server.bat" nomodel</pre>
+<h3>Off</h3>
+<p>Any of these turns everything off:</p>
+<ul>
+  <li>close the <i>Local LLM</i> window (the X button),</li>
+  <li>press <kbd>Ctrl</kbd>+<kbd>C</kbd> in that window,</li>
+  <li>click the red <b>Exit · turn everything off</b> button on the panel's Model card.</li>
+</ul>
+<p>This is enforced by Windows: the model server is tied to the window's process with a "job object". It dies even if the
+window crashes or is killed in Task Manager. Nothing starts with Windows, and nothing keeps running in the background.</p>
+<h3>Stopping only the model</h3>
+<p><b>Shut down</b> in the panel unloads the model (freeing VRAM and RAM) but keeps the panel open, so you can press
+<b>Start</b> again later without reopening anything.</p>
+
+<!-- ============================================================ -->
+<h2 id="panel">The control panel</h2>
+<p>Address: <a href="http://localhost:8079">http://localhost:8079</a>. It only works while the <i>Local LLM</i> window is open, and only from this PC.</p>
+<table>
+  <tr><th>Part</th><th>What it shows or does</th></tr>
+  <tr><td>Model card (top)</td><td>Model name, file, size and llama.cpp version, plus the status:
+      <b>Ready</b> (green): the model is loaded and answering. <b>Loading</b> (amber): it's starting.
+      <b>Stopped</b>: the model is unloaded but the panel is still running. <b>Stopped unexpectedly</b>: the server crashed; read the log.
+      <b>Off</b>: the window is closed.</td></tr>
+  <tr><td>Start / Restart / Shut down</td><td>Load, reload or unload the model. Restart applies new settings.</td></tr>
+  <tr><td>Share on LAN</td><td>Makes the model reachable from other devices on your network. An API key is required. See <a href="#lan">LAN</a>.</td></tr>
+  <tr><td>Exit · turn everything off (red)</td><td>Same as closing the black window: stops the model, the agents and the panel.</td></tr>
+  <tr><td>Live numbers</td><td><i>Writing speed</i> = words written per second; <i>Reading speed</i> = how fast it reads your input;
+      <i>VRAM</i> used out of 12 GB with GPU load, temperature and power; <i>RAM</i> the model holds against your limit;
+      <i>Context</i> size with busy slots (up to 2 requests at once) and how often the speed-up drafts are accepted.</td></tr>
+  <tr><td>Models</td><td>The models found in your model folder. Pick which one loads, or choose another folder. See <a href="#models">Using other models</a>.</td></tr>
+  <tr><td>Dashboards &amp; tools</td><td>A card for every page and tool, with its status and an <b>Open ↗</b>, <b>Start</b>/<b>Stop</b> or <b>Launch</b> button:
+      the built-in Chat, OpenCode (coding and reverse engineering), Metrics, Health, the panel API, this guide, the developer docs,
+      the Ghidra MCP server, Ghidra, x64dbg and the Agent shell. Agents open in the project folder you type there. See <a href="#coding">Coding agents</a>.</td></tr>
+  <tr><td>RAM &amp; context</td><td>The slider: how much of your 32 GB the model may use, which also picks the context size. See <a href="#ram">RAM limit</a>.
+      The red <b>1M context · max RAM</b> button switches to the full 1-million-token context; untested, see <a href="#ram1m">1M mode</a>.</td></tr>
+  <tr><td>Connect your tools</td><td>The addresses and model name to paste into apps, each with a Copy button.</td></tr>
+  <tr><td>Server log</td><td>The model server's technical log, useful when something fails. <b>Run health check</b> sends a short coding question
+      and shows the answer and speed: a quick "is it working?" test.</td></tr>
+  <tr><td>Palette button (bottom left)</td><td>Colors, look and spacing; see below.</td></tr>
+</table>
+<h3 id="appearance">Colors, look and spacing</h3>
+<p>Click the round palette button in the bottom-left corner. Pick any combination; it's saved in this browser and also used by this guide and the developer docs.</p>
+<table>
+  <tr><th>Setting</th><th>Choices</th></tr>
+  <tr><td>Colors</td><td><b>Graphite</b> (dark, default), <b>Paper</b> (light), <b>Phosphor</b> (green on black), <b>Midnight</b> (navy and amber), <b>Dusk</b> (violet)</td></tr>
+  <tr><td>Look</td><td><b>Soft</b> (rounded, shadows), <b>Sharp</b> (square, flat, capital headings), <b>Terminal</b> (no corners, monospace text)</td></tr>
+  <tr><td>Spacing</td><td><b>Compact</b> (most on screen, good next to a game), <b>Cozy</b> (default), <b>Roomy</b> (bigger text and buttons, good on a TV)</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="ram">RAM limit and context</h2>
+<p>The slider in the panel sets <b>how much of your 32 GB of RAM the AI may hold</b>. Windows enforces it as a hard limit on the
+model server, so it can never take more, even during long tasks. The same slider also picks the <b>context size</b>, the amount
+of text the model can keep in mind at once.</p>
+<table>
+  <tr><th>RAM limit</th><th>Context</th><th>Writing speed</th><th>Reading prompts</th><th>Good for</th></tr>
+  <tr><td>8–11 GB</td><td>32k tokens (~24k words)</td><td>~25–30 tok/s</td><td>~210–280 tok/s</td><td>Chat and single files while other heavy apps run</td></tr>
+  <tr><td>12–15 GB</td><td>64k tokens (~49k words)</td><td>~33–37 tok/s</td><td>~320–430 tok/s</td><td>Most coding-agent work</td></tr>
+  <tr><td><b>16–23 GB</b></td><td><b>128k tokens (~98k words)</b></td><td>~39–43 tok/s</td><td>~470–1,050 tok/s</td><td><b>Recommended</b>: agents, RE, big files (20 GB is the default)</td></tr>
+  <tr><td>24 GB – no limit</td><td>256k tokens (~197k words)</td><td>~23 tok/s</td><td>slower</td><td>Very long documents or huge decompiler dumps</td></tr>
+</table>
+<p>The numbers were measured on this PC. Writing speed is how fast answers appear. Reading speed matters when you paste big files or the agent reads a lot of code.</p>
+<h3>How to change it</h3>
+<ol>
+  <li>Drag the slider. The panel previews the context and expected speed.</li>
+  <li>Click <b>Apply</b>. Within the same context band the new limit applies <b>instantly</b>. If the context changes,
+      the button says <b>Apply (restarts model)</b> and the model reloads in about 30 seconds.</li>
+</ol>
+<p>The setting is saved in <code>settings.json</code> and used every time the model starts.</p>
+<h3>How it works and why it degrades gently</h3>
+<ul>
+  <li>The model is 34 GB on disk. About 10 GB sits in VRAM, and the rest is read from RAM as needed.
+      Without a limit Windows lets it settle at about 21–23 GB.</li>
+  <li>With a limit, the parts that don't fit are moved to Windows' <i>standby</i> memory. That memory counts as free for your
+      other apps, and if the model needs a part again it comes back quickly. So a lower limit costs speed, not correctness.</li>
+  <li>If another app really needs that standby memory, Windows gives it away, and the model then reads from the SSD, which is
+      slower but still works.</li>
+  <li>The context itself is cheap: the attention cache for 128k tokens is only about 0.35 GB of VRAM, thanks to Qwen4's compressed attention.
+      Context is tied to the slider because a smaller context leaves VRAM for more of the model, which offsets some of the
+      slowdown at low limits. 256k is the exception: its bigger cache takes VRAM from the model, so it's slower.</li>
+</ul>
+<h3 id="ram1m">1M context mode (the red button)</h3>
+<p>Qwen4 can handle up to <b>1,048,576 tokens</b> (about 786,000 words). The red <b>1M context · max RAM</b> button switches to that
+context and removes the RAM limit. If the model is running it restarts; otherwise the mode is used the next time it starts.</p>
+<div class="box warn"><p><b>Not tested on this PC.</b> Estimates: the context cache needs about 5–6 GB of VRAM, which pushes almost all of
+the model into RAM (about 22–24 GB in use). Writing drops to about 15–20 tok/s, and actually feeding it a million tokens takes
+30–60 minutes of reading. If it fails to load, the panel shows <i>Stopped unexpectedly</i>; move the slider and click <b>Apply</b>.</p></div>
+<p>To leave 1M mode, drag the slider to any setting and click <b>Apply</b>.</p>
+<div class="box"><p><b>Rule of thumb:</b> working with the AI only → 20–28 GB. Browser and Discord open alongside → 16 GB.
+Something heavy running at the same time → 8–12 GB. Playing a game → close the AI completely.</p></div>
+
+<!-- ============================================================ -->
+<h2 id="models">Using other models</h2>
+<p>Any model in <b>GGUF</b> format (the format llama.cpp uses) works. You'll find thousands on Hugging Face: search for the model name plus "GGUF".
+Pick a size that fits your PC: the file size is roughly how much VRAM + RAM it needs.</p>
+<ol class="steps">
+  <li>Download the <code>.gguf</code> file into the <code>models</code> folder (any subfolder is fine). A model split into parts
+      (<code>name-00001-of-00003.gguf</code> …) needs all its parts in the same folder.</li>
+  <li>In the panel's <b>Models</b> card, press <b>Scan</b>. Your model appears in the list with its size and a hint:
+      <i>fits in VRAM</i> (fastest), <i>GPU + RAM</i>, or <i>bigger than VRAM + RAM</i> (very slow).</li>
+  <li>Click <b>Use this</b>. If a model is running, the button says <b>Switch to this</b>: the current model unloads and the new one loads (about a minute).</li>
+</ol>
+<p><b>Models somewhere else?</b> Type the folder into the Models card and press <b>Scan</b> (or Enter), or click <b>Browse…</b> to pick it
+in a Windows folder window (it may open behind your browser). <b>Default folder</b> goes back to the <code>models</code> folder of the install.
+Your choice of folder and model is remembered.</p>
+<table>
+  <tr><th>Label in the list</th><th>Meaning</th></tr>
+  <tr><td>Loaded</td><td>Running right now</td></tr>
+  <tr><td>Loads on start</td><td>The model that loads the next time you press Start or open LLM Server</td></tr>
+  <tr><td>Tuned</td><td>The settings and speed estimates were measured with this model</td></tr>
+  <tr><td>Custom flags</td><td>Has its own entry in <code>config.ps1</code> (<code>$ModelProfiles</code>)</td></tr>
+  <tr><td>Incomplete (1/3)</td><td>Some parts of a split model are missing; finish the download</td></tr>
+</table>
+<p>Other models run with general settings and the sampling settings stored in the model file. The panel's speed estimate
+says "not measured for this model", and the RAM slider still limits RAM and context. Apps and agents keep working unchanged: the
+model's API name stays <code>qwen4-35b-a3b</code> whichever model is loaded.</p>
+
+<!-- ============================================================ -->
+<h2 id="chat">Chatting and connecting apps</h2>
+<h3>Built-in chat</h3>
+<p>Click <b>Open ↗</b> on the <b>Chat</b> card in the panel, or go to <a href="http://127.0.0.1:8080">http://127.0.0.1:8080</a>. You can paste code,
+attach files and keep several conversations. The model "thinks" before it answers; click the thinking block to see its reasoning.</p>
+<h3>Connecting other apps</h3>
+<p>Any app that supports an "OpenAI-compatible" or "custom OpenAI" provider can use the model:</p>
+<table>
+  <tr><th>Setting</th><th>Value</th></tr>
+  <tr><td>Base URL</td><td><code>http://127.0.0.1:8080/v1</code></td></tr>
+  <tr><td>Model</td><td><code>qwen4-35b-a3b</code></td></tr>
+  <tr><td>API key</td><td>any text, e.g. <code>local</code> (with LAN access on: the key from the panel)</td></tr>
+</table>
+<p>The server also speaks the Anthropic Messages API at <code>http://127.0.0.1:8080/v1/messages</code>.</p>
+<h3>Example: Python</h3>
+<pre>from openai import OpenAI
+client = OpenAI(base_url="http://127.0.0.1:8080/v1", api_key="local")
+r = client.chat.completions.create(model="qwen4-35b-a3b",
+        messages=[{"role": "user", "content": "Explain what XOR obfuscation is in 3 lines."}])
+print(r.choices[0].message.content)</pre>
+<h3>VS Code (Cline extension, optional)</h3>
+<p>Cline isn't installed, because it goes into your VS Code profile rather than the install folder. To add it, run
+<code>code --install-extension saoudrizwan.claude-dev</code>. Then in Cline's settings choose <b>OpenAI Compatible</b> and use the values above.</p>
+
+<!-- ============================================================ -->
+<h2 id="coding">Coding agents</h2>
+<p>Agents don't just answer questions: they read your files, write code and run commands in a folder you choose.</p>
+<h3>The easy way: web UI from the panel</h3>
+<ol class="steps">
+  <li>Start the model (LLM Server) and wait for <b>Ready</b>.</li>
+  <li>In the panel's <b>Dashboards &amp; tools</b> section, type your project folder (for example <code>C:\code\myproject</code>).</li>
+  <li>Click <b>Start</b> on the <b>OpenCode · Coding</b> card. Its chat-style web page opens in your browser
+      (<a href="http://127.0.0.1:4096">127.0.0.1:4096</a>; later use the card's <b>Open ↗</b>). Type what you want done. You see each file it edits and each command it runs.</li>
+  <li><b>Stop</b> it in the panel when you're done. It also stops by itself when you close the LLM window.</li>
+</ol>
+<p>The web UI is served entirely from this PC. To work on a different folder, stop the agent, change the folder, and start it again.</p>
+<table>
+  <tr><th>Program</th><th>Has a UI?</th></tr>
+  <tr><td>OpenCode (coding / RE)</td><td>Yes: a web UI (panel cards) or a full-screen terminal UI (<code>opencode</code>)</td></tr>
+  <tr><td>Qwen Code</td><td>Terminal only (<code>qwen</code> in the Agent Shell)</td></tr>
+  <tr><td>Ghidra, x64dbg</td><td>Yes: normal desktop programs (panel <b>Launch</b> buttons)</td></tr>
+  <tr><td>radare2</td><td>Terminal (<code>r2</code>)</td></tr>
+  <tr><td>The model itself</td><td>Yes: the built-in chat (panel <b>Chat</b> card)</td></tr>
+</table>
+<h3>The terminal way</h3>
+<ol class="steps">
+  <li>Start the model and wait for <b>Ready</b>.</li>
+  <li>Click <b>Open shell</b> on the <b>Agent shell</b> card in the panel (it opens in your project folder), or double-click <b>Agent Shell.bat</b>.</li>
+  <li>If needed, go to your project folder: <code>cd /d C:\path\to\project</code></li>
+  <li>Run an agent: <code>opencode</code> (or <code>qwen</code>).</li>
+</ol>
+<table>
+  <tr><th>Command</th><th>What it is</th><th>Good for</th></tr>
+  <tr><td><code>opencode</code></td><td>OpenCode, a full-screen terminal agent</td><td>Everyday coding: features, fixes, refactors, explaining a codebase</td></tr>
+  <tr><td><code>qwen</code></td><td>Qwen Code, built by the model's makers</td><td>An alternative with similar abilities. Try both and keep the one you like.</td></tr>
+  <tr><td><code>opencode run "…"</code></td><td>One-shot mode: does the task and exits</td><td>Quick jobs and scripting</td></tr>
+</table>
+<h3>Tips</h3>
+<ul>
+  <li><b>Be specific and keep tasks focused.</b> "Add input validation to <code>parse_args</code> in <code>cli.py</code> and a test for it" works better than "improve my code".</li>
+  <li><b>Check what it did.</b> Agents can make mistakes. Use git, so you can see and undo changes (<code>git diff</code>, <code>git checkout .</code>).</li>
+  <li>The first request after starting the model is slow (it's reading the model from the SSD). After that it's much faster.</li>
+  <li>In OpenCode, press <kbd>Tab</kbd> to switch between <i>build</i> mode (makes changes) and <i>plan</i> mode (only reads and suggests),
+      and <kbd>Ctrl</kbd>+<kbd>C</kbd> to quit.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="re">Reverse engineering</h2>
+<p>The RE agent (<code>opencode-re</code>) is OpenCode plus <b>MCP tools</b> that let the model operate Ghidra and radare2 itself:
+import a binary, decompile functions, follow cross-references, rename things and add comments.</p>
+<div class="box danger"><p><b>Malware warning.</b> Agents run commands on this PC. Only analyze malware inside a virtual machine, never on your gaming PC.
+Static analysis in Ghidra doesn't run the program, but a debugger (x64dbg) does.</p></div>
+
+<h3>Workflow A: hands-off analysis (headless Ghidra)</h3>
+<ol class="steps">
+  <li>Start the model (LLM Server) and wait for <b>Ready</b>.</li>
+  <li>In the panel's <b>Dashboards &amp; tools</b> section, click <b>Start</b> on the <b>Ghidra MCP server</b> card and wait for <i>Running</i>.
+      (Terminal alternative: run <code>ghidra-mcp</code> in an Agent Shell and keep that window open.)</li>
+  <li>Click <b>Start</b> on the <b>OpenCode · Reverse engineering</b> card. Its web UI opens at <a href="http://127.0.0.1:4097">127.0.0.1:4097</a>.
+      (Terminal alternative: <code>opencode-re</code> in an Agent Shell.)</li>
+  <li>Ask, for example:
+    <pre>Use the ghidra tools: import D:/samples/app.exe, analyze it, then list its imports,
+find the function that checks the license key, decompile it and explain the check.</pre></li>
+</ol>
+<p>Ghidra projects created this way are saved under <code>tools\ghidra-data\projects</code>.</p>
+
+<h3>Workflow B: you drive Ghidra, the agent helps (GUI)</h3>
+<ol class="steps">
+  <li>Run <code>ghidra</code> from the Agent Shell and open your binary in the CodeBrowser as usual.</li>
+  <li>The first time only: <b>File › Configure</b>, enable <b>GhidraMCP</b>.</li>
+  <li><b>Tools › GhidraMCP › Start MCP Server</b>.</li>
+  <li>Run <code>opencode-re</code> and ask about "the function under my cursor", or have it rename variables in what you're looking at.</li>
+</ol>
+<div class="box warn"><p>Use either A or B, not both at once: they share port 8089.</p></div>
+
+<h3>Other RE tools</h3>
+<table>
+  <tr><th>Tool</th><th>Start with</th><th>Agent access</th></tr>
+  <tr><td>radare2</td><td><code>r2 file.exe</code></td><td>Always on in <code>opencode-re</code> (the model can open files with r2 directly)</td></tr>
+  <tr><td>x64dbg (debugger)</td><td><code>x64dbg</code></td><td>Off by default. In <code>agents\opencode-re.json</code> set <code>"enabled": true</code> under <code>x64dbg</code>.
+      Lets the agent set breakpoints and read registers and memory of a running program.</td></tr>
+  <tr><td>IDA Pro (if you own 8.3+)</td><td>your IDA</td><td>Run <code>ida-pro-mcp --install</code> once in an Agent Shell, then enable <code>ida</code> in <code>opencode-re.json</code>.</td></tr>
+</table>
+<h3>Good RE prompts</h3>
+<ul>
+  <li>"Give me an overview: imports, exports, interesting strings, and which functions look important."</li>
+  <li>"Decompile <code>FUN_140012340</code>, explain it, then rename it and its variables to meaningful names."</li>
+  <li>"Find where the string 'Invalid serial' is used and walk back to the check that decides it."</li>
+  <li>"List every function that calls <code>CryptDecrypt</code> and summarize what each one decrypts."</li>
+</ul>
+<p>Analysis takes a few minutes, because the agent makes many tool calls (a test on a 60 KB exe took about 8 minutes and 15 calls).
+Focused questions finish much faster than "analyze everything".</p>
+
+<!-- ============================================================ -->
+<h2 id="gaming">Gaming checklist</h2>
+<ul>
+  <li>Close the <i>Local LLM</i> window before playing. The model uses about 11 GB of your 12 GB VRAM. Agents and headless Ghidra started
+      from the panel stop with it.</li>
+  <li>If you started <code>ghidra-mcp</code> from an Agent Shell instead, close that window too (headless Ghidra can use up to 6 GB of RAM).
+      Ghidra GUI and x64dbg stay open until you close them.</li>
+  <li>Check: the panel address no longer loads, and Task Manager shows no <code>llama-server.exe</code>.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="lan">Using it from other devices</h2>
+<p>Tick <b>Allow LAN access</b> in the panel, then <b>Restart</b>. The panel then shows the LAN address
+(e.g. <code>http://192.168.1.20:8080/v1</code>) and a <b>Copy key</b> button. Other devices must send that key as their API key.</p>
+<ul>
+  <li>The control panel itself stays local-only. Only the model API is shared.</li>
+  <li>A VPN may block LAN devices unless its "local network sharing" (or similar) setting is on.</li>
+  <li>The key is stored in <code>api-key.txt</code>. Delete that file to get a new key on the next LAN start.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="perf">Speed and what to expect</h2>
+<table>
+  <tr><th>Measure</th><th>Typical value</th></tr>
+  <tr><td>Loading the model</td><td>20–60 seconds</td></tr>
+  <tr><td>Writing speed (generation)</td><td>about 35–44 words/tokens per second</td></tr>
+  <tr><td>Reading speed (prompt processing)</td><td>about 1,000 tokens per second, once warmed up</td></tr>
+  <tr><td>First request after loading</td><td>much slower (it reads model parts from the SSD), fast afterwards</td></tr>
+</table>
+<p>The model is strong for its size but weaker than top cloud models on long, multi-step problems. It does best with clear,
+focused tasks. It "thinks" before answering, which costs time but improves results.</p>
+
+<!-- ============================================================ -->
+<h2 id="trouble">Troubleshooting</h2>
+<table>
+  <tr><th>Problem</th><th>Fix</th></tr>
+  <tr><td>Panel page won't load</td><td>The <i>Local LLM</i> window isn't open. Start <b>LLM Server</b>.</td></tr>
+  <tr><td>"Port 8079 is busy"</td><td>LLM Server is already open in another window. Use that one.</td></tr>
+  <tr><td>Stuck on <b>Loading</b> or <b>Stopped unexpectedly</b></td><td>Open <b>Server log</b> in the panel. "out of memory" means a game or another app is using VRAM: close it, then Restart.
+      If you edited <code>config.ps1</code>, undo the change.</td></tr>
+  <tr><td>Very slow answers</td><td>The first request is always slow. If it stays slow, raise the RAM limit, or close apps that use a lot of RAM.</td></tr>
+  <tr><td>Agent says it can't connect</td><td>The model must be <b>Ready</b> first. Check <code>http://127.0.0.1:8080</code> opens.</td></tr>
+  <tr><td>RE agent: Ghidra tools fail</td><td>Start <code>ghidra-mcp</code> (or the GUI plugin server) before <code>opencode-re</code>, and don't run both.</td></tr>
+  <tr><td>Opening <code>panel.html</code> directly shows "Off"</td><td>That's expected: the page needs the window's server. Use <a href="http://localhost:8079">http://localhost:8079</a>.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="files">Files and folders</h2>
+<table>
+  <tr><th>Path</th><th>What</th></tr>
+  <tr><td><code>LLM Server.bat</code></td><td>The launcher: the only way the AI starts</td></tr>
+  <tr><td><code>Agent Shell.bat</code></td><td>Terminal with the agent and RE tool commands</td></tr>
+  <tr><td><code>settings.json</code></td><td>Your choices from the panel (RAM limit, model folder, selected model)</td></tr>
+  <tr><td><code>config.ps1</code></td><td>Advanced server settings (model file, flags). Edit carefully.</td></tr>
+  <tr><td><code>panel.ps1</code>, <code>panel.html</code></td><td>The control panel</td></tr>
+  <tr><td><code>docs\guide.html</code></td><td>This guide</td></tr>
+  <tr><td><code>bin\</code></td><td>llama.cpp program files</td></tr>
+  <tr><td><code>models\</code></td><td>The model (two files, 34 GB)</td></tr>
+  <tr><td><code>logs\</code></td><td>Server logs</td></tr>
+  <tr><td><code>agents\</code></td><td>OpenCode, Qwen Code, MCP bridges, their Python, and settings (<code>opencode-code.json</code>, <code>opencode-re.json</code>)</td></tr>
+  <tr><td><code>tools\</code></td><td>Ghidra 12.2, x64dbg, radare2, and private copies of Java, Node.js and uv; Ghidra settings and projects in <code>ghidra-data\</code></td></tr>
+  <tr><td><code>install.ps1</code>, <code>Install.bat</code></td><td>The installer. Safe to run again: it skips what's already there.</td></tr>
+  <tr><td><code>work\</code></td><td>Scratch folder for agent experiments</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="maint">Updating and uninstalling</h2>
+<h3>Update llama.cpp</h3>
+<p>Turn everything off, then run the installer with the build you want (see
+<a href="https://github.com/ggml-org/llama.cpp/releases">github.com/ggml-org/llama.cpp/releases</a>):</p>
+<pre>powershell -ExecutionPolicy Bypass -File install.ps1 -LlamaTag b13100 -Update</pre>
+<p>Run the health check afterwards. If something breaks, run it again with the old build number.</p>
+<h3>Update the agents</h3>
+<pre>powershell -ExecutionPolicy Bypass -File install.ps1 -Update</pre>
+<p>This updates OpenCode and Qwen Code to their newest versions. Your model and settings are kept.</p>
+<h3>Uninstall</h3>
+<ol>
+  <li>Close all LLM, Ghidra and Agent Shell windows.</li>
+  <li>Delete the install folder.</li>
+  <li>Delete the <b>LLM Server</b> shortcuts from the desktop and Start menu.</li>
+  <li>Optional leftovers outside the install folder: Qwen Code settings in <code>%USERPROFILE%\.qwen</code>, and npm's download cache in <code>%LOCALAPPDATA%\npm-cache</code>.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="glossary">Glossary</h2>
+<table>
+  <tr><td><b>Token</b></td><td>A piece of text, roughly ¾ of a word. Speeds and limits are measured in tokens.</td></tr>
+  <tr><td><b>Context</b></td><td>How many tokens the model can keep in mind at once: your messages, files you paste, its own answers. 131k tokens ≈ 100,000 words.</td></tr>
+  <tr><td><b>VRAM</b></td><td>The graphics card's memory (12 GB). Fast, but small.</td></tr>
+  <tr><td><b>MoE (mixture of experts)</b></td><td>A model built from many small "experts", only a few of which work on each token. That's why it's fast and can be split between GPU and RAM.</td></tr>
+  <tr><td><b>Quantization (Q4_K_XL)</b></td><td>Compressing the model's numbers to about 4 bits each, so it fits in less memory with little quality loss.</td></tr>
+  <tr><td><b>MTP / speculative decoding</b></td><td>The model guesses the next couple of tokens cheaply and checks them in one go, which gives about 20–30% more speed.</td></tr>
+  <tr><td><b>Agent</b></td><td>A program that lets the model use tools (read and write files, run commands, drive Ghidra) to finish a task.</td></tr>
+  <tr><td><b>MCP</b></td><td>Model Context Protocol, the standard way to plug tools like Ghidra into an agent.</td></tr>
+  <tr><td><b>Headless</b></td><td>Running a program without its window or GUI.</td></tr>
+</table>
+<p style="margin-top:40px">Changing or extending the system? See the <a href="developer.html">developer docs</a>.</p>
+<p style="color:var(--muted)">Set up December 2026 · llama.cpp b13083 · Qwen4-35B-A3B UD-Q4_K_XL (Unsloth).</p>
+</main>
+</div>
+<script>
+// /dev when served by the panel, developer.html when opened from disk
+if (location.protocol.startsWith('http')) document.querySelectorAll('a[href="developer.html"]').forEach(a => a.href = '/dev');
+</script>
+</body>
+</html>

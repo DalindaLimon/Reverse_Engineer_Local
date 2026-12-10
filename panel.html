@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local LLM control</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// Apply the saved colors / look / spacing before first paint (no flash). Shared with /guide and /dev.
+(function () {
+  var pick = function (k, ok, d) { try { var v = localStorage.getItem(k); return ok.indexOf(v) >= 0 ? v : d; } catch (e) { return d; } };
+  document.documentElement.className =
+    'th-' + pick('llmTheme', ['graphite', 'paper', 'phosphor', 'midnight', 'dusk'], 'graphite') +
+    ' lk-' + pick('llmLook', ['soft', 'sharp', 'terminal'], 'soft') +
+    ' sp-' + pick('llmSpace', ['compact', 'cozy', 'roomy'], 'cozy');
+})();
+</script>
+<style>
+  /* ---- Colors (pick one: th-*) ---- */
+  :root, html.th-graphite { --bg:#0f1115; --panel:#171a21; --panel2:#1f232c; --line:#2b303b; --text:#e7e9ee; --muted:#9ba3b1; --accent:#7ea6ff; --on-accent:#0b1020; --ok:#3ecf8e; --warn:#f5a524; --bad:#f0616d; --sunk:#0b0d11; }
+  html.th-paper    { --bg:#f4f3ef; --panel:#ffffff; --panel2:#efede7; --line:#dedad0; --text:#1b1c1f; --muted:#5d6069; --accent:#2c58cf; --on-accent:#ffffff; --ok:#17804a; --warn:#9a5a00; --bad:#c22f3c; --sunk:#f7f6f2; }
+  html.th-phosphor { --bg:#070b07; --panel:#0d150d; --panel2:#132013; --line:#213621; --text:#c9f5c4; --muted:#80ad7c; --accent:#5cf26a; --on-accent:#04140a; --ok:#5cf26a; --warn:#e6c84b; --bad:#ff6b5e; --sunk:#050805; }
+  html.th-midnight { --bg:#0a0f1e; --panel:#111a30; --panel2:#17223e; --line:#26324f; --text:#e8edf8; --muted:#98a6c4; --accent:#ffb547; --on-accent:#1c1200; --ok:#4fd1a5; --warn:#ffb547; --bad:#ff6b7a; --sunk:#070b17; }
+  html.th-dusk     { --bg:#13101a; --panel:#1b1725; --panel2:#231e31; --line:#352e47; --text:#eee9f7; --muted:#a9a0bf; --accent:#c39bff; --on-accent:#1a1030; --ok:#6ad7a3; --warn:#f2b35b; --bad:#ff7a8a; --sunk:#0e0b14; }
+  /* ---- Look (lk-*) ---- */
+  :root { --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace; --sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --danger:#c4323f; --on-danger:#fff; }
+  :root, html.lk-soft { --r:14px; --rs:10px; --pill:999px; --shadow:0 1px 2px rgba(0,0,0,.16),0 10px 30px rgba(0,0,0,.12); --font:var(--sans); --head:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; --tt:none; --ls:-0.01em; }
+  html.lk-sharp    { --r:4px; --rs:3px; --pill:3px; --shadow:none; --font:var(--sans); --head:var(--sans); --tt:uppercase; --ls:.06em; }
+  html.lk-terminal { --r:0; --rs:0; --pill:0; --shadow:none; --font:var(--mono); --head:var(--mono); --tt:none; --ls:0; }
+  /* ---- Spacing (sp-*) ---- */
+  html.sp-compact { --pad:12px; --gap:10px; --fs:13px; --ctl:36px; }
+  :root, html.sp-cozy { --pad:20px; --gap:16px; --fs:14px; --ctl:40px; }
+  html.sp-roomy   { --pad:28px; --gap:24px; --fs:15px; --ctl:46px; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--fs); line-height: 1.45; }
+  a { color: var(--accent); } a:hover { color: var(--text); }
+  main { max-width: 1280px; margin: 0 auto; padding: calc(var(--pad) * 1.5) calc(var(--pad) * 1.5) 90px; display: flex; flex-direction: column; gap: calc(var(--gap) * 1.5); }
+  h1 { margin: 0; font: 700 2em/1.1 var(--head); text-transform: var(--tt); letter-spacing: var(--ls); overflow-wrap: anywhere; }
+  .h2 { margin: 0; font: 700 1.3em/1.2 var(--head); text-transform: var(--tt); letter-spacing: var(--ls); }
+  .h3 { margin: 4px 0 0; font-size: .8em; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  .label { font-size: .8em; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  .muted { color: var(--muted); } .mono { font-family: var(--mono); } .small { font-size: .85em; } .tiny { font-size: .8em; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .between { justify-content: space-between; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--pad); min-width: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: var(--gap); }
+
+  button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ctl); padding: 0 14px;
+    border-radius: var(--rs); border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-weight: 600;
+    text-decoration: none; cursor: pointer; white-space: nowrap; }
+  button:hover:not(:disabled), .btn:hover { border-color: var(--accent); color: var(--text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.primary:hover:not(:disabled), .btn.primary:hover { color: var(--on-accent); filter: brightness(1.08); }
+  button.red { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+  button.red:hover:not(:disabled) { border-color: var(--danger); color: var(--on-danger); filter: brightness(1.1); }
+  label.check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--ctl); padding: 0 12px; border-radius: var(--rs); border: 1px solid var(--line); font-weight: 600; cursor: pointer; }
+  label.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  input[type=text] { min-height: var(--ctl); padding: 0 12px; border-radius: var(--rs); border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-family: var(--mono); width: 100%; }
+  input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--accent); }
+  code, .code { font-family: var(--mono); }
+
+  /* status */
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--pill); background: var(--panel2); border: 1px solid var(--line); font-size: .85em; font-weight: 600; }
+  .dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .ready .dot, .on .dot { background: var(--ok); }
+  .loading .dot, .wait .dot { background: var(--warn); animation: pulse 1s infinite; }
+  .crashed .dot, .offline .dot { background: var(--bad); }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* stats */
+  .stat { flex: 1 1 170px; display: flex; flex-direction: column; gap: 6px; }
+  .stat .v { font: 700 1.7em/1.1 var(--head); font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: .5em; font-weight: 600; color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .bar.warn > div { background: var(--warn); } .bar.ok > div { background: var(--ok); }
+
+  /* dashboards */
+  .dash { flex: 1 1 280px; display: flex; flex-direction: column; gap: 10px; }
+  .dash .top { display: flex; align-items: center; gap: 12px; }
+  .tag { flex: 0 0 auto; min-width: 56px; padding: 6px 8px; text-align: center; border-radius: var(--rs); background: var(--panel2); border: 1px solid var(--line); color: var(--accent); font-family: var(--mono); font-size: .85em; font-weight: 600; }
+  .dash .nm { font-size: 1.05em; font-weight: 700; }
+  .dash .st { display: inline-flex; align-items: center; gap: 6px; font-size: .85em; color: var(--muted); }
+  .dash p { margin: 0; flex: 1 1 auto; color: var(--muted); }
+  .dash .addr { font-family: var(--mono); font-size: .8em; color: var(--muted); overflow-wrap: anywhere; }
+
+  /* models */
+  .mrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .mrow .info { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .mrow .nm { font-weight: 700; overflow-wrap: anywhere; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--panel2); font-size: .78em; font-weight: 600; color: var(--muted); }
+  .badge.on { color: var(--text); } .badge.on .dot { background: var(--ok); }
+  .badge.acc { color: var(--accent); border-color: var(--accent); }
+
+  /* RAM */
+  .tile { flex: 1 1 150px; padding: 12px; border-radius: var(--rs); background: var(--panel2); display: flex; flex-direction: column; gap: 2px; }
+  .tile b { font: 700 1.05em/1.3 var(--head); }
+  .sep { border-top: 1px solid var(--line); padding-top: var(--gap); }
+
+  /* connect + log */
+  .copyrow { display: flex; align-items: center; gap: 8px; }
+  .copyrow .code { flex: 1 1 auto; min-width: 0; padding: 8px 10px; border-radius: var(--rs); background: var(--panel2); border: 1px solid var(--line); overflow-wrap: anywhere; }
+  pre { margin: 0; padding: var(--pad); border-radius: var(--rs); background: var(--sunk); border: 1px solid var(--line); font-family: var(--mono); font-size: .85em; line-height: 1.6;
+        overflow: auto; max-height: 360px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .err { color: var(--bad); } .ok { color: var(--ok); } .warnc { color: var(--warn); }
+  footer { text-align: center; font-size: .85em; color: var(--muted); }
+
+  /* appearance widget (bottom left) */
+  .appear { position: fixed; left: 16px; bottom: 16px; z-index: 50; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; font-family: var(--font); }
+  .appear .pop { width: 236px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+  .appear .pop[hidden] { display: none; }
+  .appear .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  .appear .sws { display: flex; justify-content: space-between; padding: 0 4px; }
+  .appear .sw { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: var(--pill); overflow: hidden; border: 1px solid rgba(128,128,128,.45); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px transparent; display: inline-flex; gap: 0; }
+  .appear .sw span { flex: 1; height: 100%; }
+  .appear .sw[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+  .appear .seg { display: flex; padding: 3px; gap: 3px; border-radius: var(--rs); background: var(--panel2); }
+  .appear .seg button { flex: 1 1 0; min-height: 30px; padding: 0 4px; border: 0; background: transparent; color: var(--muted); font-size: 13px; }
+  .appear .seg button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+  .appear .fab { width: 44px; height: 44px; padding: 0; border-radius: var(--pill); background: var(--panel); box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel2); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow);
+           padding: 10px 18px; border-radius: var(--rs); opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 60; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- Model -->
+  <section id="overview" class="card row between" style="gap: var(--gap)">
+    <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+      <div class="row" style="gap: 10px">
+        <span class="label">Model</span>
+        <span id="pill" class="pill stopped"><span class="dot"></span><span id="state">…</span></span>
+      </div>
+      <h1 id="mAlias">–</h1>
+      <span class="muted mono small" id="mLine">–</span>
+      <span class="muted small" id="stateSub"></span>
+    </div>
+    <div class="row">
+      <button class="primary" id="startBtn">Start</button>
+      <button id="restartBtn">Restart</button>
+      <button id="stopBtn">Shut down</button>
+      <label class="check" title="Lets other devices on your network use the model. They need the API key."><input type="checkbox" id="lanChk">Share on LAN</label>
+      <button class="red" id="quitBtn" title="Shut down the model and close the LLM Server window">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Exit · turn everything off</button>
+    </div>
+  </section>
+
+  <!-- Live numbers -->
+  <div class="flow">
+    <div class="card stat"><span class="muted small" style="font-weight:600">Writing speed</span><span class="v"><span id="sGen">–</span> <small>tok/s</small></span><div class="bar" id="sGenBar"><div></div></div><span class="muted tiny" id="sGenNote">last request</span></div>
+    <div class="card stat"><span class="muted small" style="font-weight:600">Reading speed</span><span class="v"><span id="sPp">–</span> <small>tok/s</small></span><div class="bar" id="sPpBar"><div></div></div><span class="muted tiny">Prompt processing</span></div>
+    <div class="card stat"><span class="muted small" style="font-weight:600">VRAM</span><span class="v"><span id="sVram">–</span> <small id="sVramOf"></small></span><div class="bar" id="sVramBar"><div></div></div><span class="muted tiny" id="sVramNote">–</span></div>
+    <div class="card stat"><span class="muted small" style="font-weight:600">RAM</span><span class="v"><span id="sRam">–</span> <small id="sRamOf"></small></span><div class="bar" id="sRamBar"><div></div></div><span class="muted tiny" id="sRamNote">–</span></div>
+    <div class="card stat"><span class="muted small" style="font-weight:600">Context</span><span class="v"><span id="sCtx">–</span> <small>tokens</small></span><div class="bar ok" id="sCtxBar"><div></div></div><span class="muted tiny" id="sCtxNote">–</span></div>
+  </div>
+
+  <!-- Models -->
+  <section id="models" class="card" style="display: flex; flex-direction: column; gap: var(--gap)">
+    <div class="row between" style="align-items: baseline">
+      <h2 class="h2">Models</h2>
+      <span class="muted small">Loads on start: <b id="mdNext" style="color: var(--text)">–</b></span>
+    </div>
+    <div>
+      <label for="mdDir" class="muted tiny" style="font-weight: 600">Model folder (subfolders are searched too)</label>
+      <div class="row" style="margin-top: 4px">
+        <input type="text" id="mdDir" spellcheck="false" style="flex: 1 1 280px; width: auto" placeholder="C:\path\to\models">
+        <button id="mdBrowse" title="Opens a folder picker on this PC">Browse…</button>
+        <button id="mdScan">Scan</button>
+        <button id="mdReset" title="Go back to the models folder inside the install">Default folder</button>
+      </div>
+    </div>
+    <div id="mdList"></div>
+    <p class="muted small" id="mdNote" style="margin: 0"></p>
+  </section>
+
+  <!-- Dashboards & tools -->
+  <section id="dashboards" style="display: flex; flex-direction: column; gap: var(--gap)">
+    <div class="row between" style="align-items: flex-end; gap: var(--gap)">
+      <div>
+        <h2 class="h2">Dashboards &amp; tools</h2>
+        <p class="muted" style="margin: 4px 0 0">Every page this PC serves, one click away. Agents open in your project folder.</p>
+      </div>
+      <label style="display: flex; flex-direction: column; gap: 4px; flex: 0 1 360px; font-size: .85em; font-weight: 600">
+        <span class="muted">Project folder for agents</span>
+        <input type="text" id="agFolder" spellcheck="false">
+      </label>
+    </div>
+    <div id="dashGroups" style="display: flex; flex-direction: column; gap: var(--gap)"></div>
+    <p class="muted small" style="margin: 0">Web agents and the Ghidra MCP server stop by themselves when you close the LLM window.
+      Ghidra, x64dbg and terminals stay open so you don't lose work. The model must be <b>Ready</b> before an agent can answer.</p>
+  </section>
+
+  <div class="flow" style="align-items: stretch">
+    <!-- RAM & context -->
+    <section id="ramCard" class="card" style="flex: 3 1 440px; display: flex; flex-direction: column; gap: var(--gap)">
+      <div class="row between" style="align-items: baseline">
+        <h2 class="h2">RAM &amp; context</h2>
+        <span class="muted small">Now running with: <span id="pNow">–</span></span>
+      </div>
+      <div>
+        <div class="row between" style="align-items: baseline">
+          <label for="ramSlider" style="font-weight: 600">RAM the AI may use</label>
+          <span><b class="mono" id="ramVal" style="color: var(--accent); font-size: 1.15em">–</b> <span class="muted small" id="ramOf"></span></span>
+        </div>
+        <input type="range" id="ramSlider" min="8" max="28" step="1" value="20">
+        <div class="row between muted tiny"><span id="ramMinLbl"></span><span id="ramLeft"></span><span id="ramMaxLbl"></span></div>
+      </div>
+      <div class="flow" style="gap: 10px">
+        <div class="tile"><span class="muted tiny" style="font-weight:600">Context</span><b id="pCtx">–</b></div>
+        <div class="tile"><span class="muted tiny" style="font-weight:600">Expected speed</span><b id="pSpeed">–</b></div>
+        <div class="tile"><span class="muted tiny" style="font-weight:600">Prompt cache</span><b id="pCache">–</b></div>
+      </div>
+      <p class="muted small" id="pNote" style="margin: 0"></p>
+      <div class="row">
+        <button id="ramApply" class="primary" disabled>Apply</button>
+        <span class="muted small" id="ramApplyNote"></span>
+      </div>
+      <div class="row sep">
+        <button class="red" id="maxBtn">1M context · max RAM</button>
+        <span class="muted small" style="flex: 1; min-width: 240px">The model's full 1,048,576-token context, with no RAM limit.
+          <b class="warnc">Not tested on this PC</b>: expect ~15–20 tok/s writing, ~22–24 GB of RAM in use, and 30–60 min to read a truly huge input.</span>
+      </div>
+    </section>
+
+    <!-- Connect -->
+    <section id="connect" class="card" style="flex: 2 1 320px; display: flex; flex-direction: column; gap: var(--gap)">
+      <h2 class="h2">Connect your tools</h2>
+      <p class="muted" style="margin: 0">Any OpenAI-compatible app works: editor extensions, scripts, other agents.</p>
+      <div><span class="muted tiny" style="font-weight:600">Base URL</span>
+        <div class="copyrow"><span class="code" id="cBase">–</span><button data-copy="cBase" aria-label="Copy base URL">Copy</button></div></div>
+      <div><span class="muted tiny" style="font-weight:600">Model name</span>
+        <div class="copyrow"><span class="code" id="cModel">–</span><button data-copy="cModel" aria-label="Copy model name">Copy</button></div></div>
+      <div><span class="muted tiny" style="font-weight:600">API key</span>
+        <div class="copyrow" id="cKey">any value (local only)</div></div>
+      <div id="cLanBox" hidden><span class="muted tiny" style="font-weight:600">From another PC</span>
+        <div class="copyrow"><span class="code" id="cLan"></span><button data-copy="cLan" aria-label="Copy LAN URL">Copy</button></div></div>
+    </section>
+  </div>
+
+  <!-- Log + health -->
+  <section id="log" class="card" style="display: flex; flex-direction: column; gap: var(--gap)">
+    <div class="row between">
+      <h2 class="h2">Server log</h2>
+      <div class="row">
+        <button id="testBtn">Run health check</button>
+        <button id="logRefresh">Refresh log</button>
+        <a class="btn" id="metricsLink" href="#" target="_blank" rel="noopener">Raw metrics ↗</a>
+      </div>
+    </div>
+    <span id="testInfo" class="muted small">Health check sends a short coding prompt and measures speed.</span>
+    <pre id="testOut" hidden></pre>
+    <pre id="logOut">…</pre>
+  </section>
+
+  <footer>LLM Server.bat starts everything. Closing its window stops everything.</footer>
+</main>
+
+<!-- Colors / look / spacing -->
+<div class="appear">
+  <div class="pop" id="appPop" hidden role="dialog" aria-label="Colors and look">
+    <span class="lbl">Colors</span>
+    <div class="sws" id="appThemes"></div>
+    <span class="lbl" style="margin-top: 4px">Look</span>
+    <div class="seg" id="appLooks"></div>
+    <span class="lbl" style="margin-top: 4px">Spacing</span>
+    <div class="seg" id="appSpaces"></div>
+  </div>
+  <button class="fab" id="appBtn" aria-expanded="false" aria-controls="appPop" aria-label="Colors and look" title="Colors and look">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/><path d="M12 21a3 3 0 0 1 0-6h2a3 3 0 0 0 3-3"/></svg>
+  </button>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let last = null, busy = false, pollTimer = null, agents = null;
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+const gb = v => v == null ? '–' : v.toFixed(1);
+const fmtUp = s => { if (s == null) return '–'; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60; return h ? `${h}h ${m}m` : m ? `${m}m ${sec}s` : `${sec}s`; };
+const num = v => v == null ? '–' : Math.round(v).toLocaleString();
+const setBar = (id, frac, cls) => { const b = $(id); b.firstElementChild.style.width = Math.max(0, Math.min(1, frac || 0)) * 100 + '%'; if (cls !== undefined) b.className = 'bar ' + cls; };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-LLM-Panel': '1', ...(opts.headers || {}) } });
+  const ct = r.headers.get('content-type') || '';
+  const body = ct.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(body.error || body || r.statusText);
+  return body;
+}
+
+// ---------- Appearance (bottom-left widget) ----------
+const THEMES = [['graphite', 'Graphite', '#0f1115', '#7ea6ff'], ['paper', 'Paper', '#f4f3ef', '#2c58cf'], ['phosphor', 'Phosphor', '#070b07', '#5cf26a'],
+                ['midnight', 'Midnight', '#0a0f1e', '#ffb547'], ['dusk', 'Dusk', '#13101a', '#c39bff']];
+const LOOKS = [['soft', 'Soft'], ['sharp', 'Sharp'], ['terminal', 'Terminal']];
+const SPACES = [['compact', 'Compact'], ['cozy', 'Cozy'], ['roomy', 'Roomy']];
+const cur = pre => (document.documentElement.className.match(new RegExp('\\b' + pre + '-(\\w+)')) || [])[1];
+function setAppear(pre, key, val) {
+  const h = document.documentElement;
+  h.className = h.className.replace(new RegExp('\\b' + pre + '-\\w+'), pre + '-' + val);
+  try { localStorage.setItem(key, val); } catch {}
+  syncAppear();
+}
+function buildAppear() {
+  for (const [id, name, bg, acc] of THEMES) {
+    const b = el('button', 'sw'); b.dataset.v = id; b.title = name; b.setAttribute('aria-label', name + ' colors');
+    const s1 = el('span'), s2 = el('span'); s1.style.background = bg; s2.style.background = acc; b.append(s1, s2);
+    b.onclick = () => setAppear('th', 'llmTheme', id); $('appThemes').appendChild(b);
+  }
+  const seg = (box, list, pre, key) => list.forEach(([id, label]) => { const b = el('button', '', label); b.dataset.v = id; b.onclick = () => setAppear(pre, key, id); $(box).appendChild(b); });
+  seg('appLooks', LOOKS, 'lk', 'llmLook'); seg('appSpaces', SPACES, 'sp', 'llmSpace');
+  $('appBtn').onclick = e => { e.stopPropagation(); const open = $('appPop').hidden; $('appPop').hidden = !open; $('appBtn').setAttribute('aria-expanded', String(open)); };
+  document.addEventListener('click', e => { if (!$('appPop').hidden && !e.target.closest('.appear')) { $('appPop').hidden = true; $('appBtn').setAttribute('aria-expanded', 'false'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('appPop').hidden) { $('appPop').hidden = true; $('appBtn').setAttribute('aria-expanded', 'false'); $('appBtn').focus(); } });
+  syncAppear();
+}
+function syncAppear() {
+  [['appThemes', 'th'], ['appLooks', 'lk'], ['appSpaces', 'sp']].forEach(([box, pre]) =>
+    $(box).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cur(pre)))));
+}
+buildAppear();
+
+// ---------- Dashboards & tools ----------
+// kind: model = served by llama-server (needs the model), panel = served by this panel, agent = from /api/agents
+const DASH = [
+  ['Web dashboards', [
+    { id: 'chat', tag: ':8080', name: 'Chat', kind: 'model', path: '', desc: 'The model’s own chat page. Paste code, attach files, branch replies.' },
+    { id: 'code-web', tag: ':4096', name: 'OpenCode · Coding', kind: 'agent', desc: 'Coding agent that reads, edits and runs code in your project folder.' },
+    { id: 're-web', tag: ':4097', name: 'OpenCode · Reverse engineering', kind: 'agent', desc: 'Agent with Ghidra and radare2 tools. Start the Ghidra MCP server first.' },
+    { id: 'metrics', tag: '/metrics', name: 'Metrics', kind: 'model', path: '/metrics', desc: 'Raw counters: tokens, speeds and busy slots, for scripts and graphs.' },
+    { id: 'health', tag: '/health', name: 'Health', kind: 'model', path: '/health', desc: 'Answers ok once the model is loaded and can take requests.' },
+    { id: 'api', tag: '/api', name: 'Panel API', kind: 'panel', href: '/api/status', desc: 'The JSON this panel runs on: status, settings, agents.' }]],
+  ['Docs', [
+    { id: 'guide', tag: '/guide', name: 'User guide', kind: 'panel', href: '/guide', desc: 'How to use everything here, step by step, in plain words.' },
+    { id: 'dev', tag: '/dev', name: 'Developer docs', kind: 'panel', href: '/dev', desc: 'Architecture, panel API reference, recipes and gotchas.' }]],
+  ['Desktop tools & servers', [
+    { id: 'ghidra-mcp', tag: ':8089', name: 'Ghidra MCP server', kind: 'agent', desc: 'Lets the RE agent drive Ghidra. Runs headless, no page of its own.' },
+    { id: 'ghidra', tag: 'app', name: 'Ghidra', kind: 'agent', desc: 'Ghidra 12.2 desktop app, for browsing binaries yourself.', launch: 'Launch' },
+    { id: 'x64dbg', tag: 'app', name: 'x64dbg', kind: 'agent', desc: 'Debugger with the MCP plugin loaded, for live analysis.', launch: 'Launch' },
+    { id: 'shell', tag: 'cmd', name: 'Agent shell', kind: 'agent', desc: 'Terminal with opencode, qwen, r2 and Python, opened in your project folder.', launch: 'Open shell' }]]
+];
+const cards = {};
+function buildDash() {
+  for (const [title, items] of DASH) {
+    $('dashGroups').appendChild(el('h3', 'h3', title));
+    const flow = el('div', 'flow');
+    for (const d of items) {
+      const c = el('article', 'card dash');
+      const top = el('div', 'top'), who = el('div');
+      who.style.cssText = 'flex:1 1 auto;min-width:0;display:flex;flex-direction:column';
+      const st = el('span', 'st'); const dot = el('span', 'dot'), stTxt = el('span', '', '–'); st.append(dot, stTxt);
+      who.append(el('span', 'nm', d.name), st);
+      top.append(el('span', 'tag', d.tag), who);
+      const addr = el('span', 'addr', d.href ? location.origin + d.href : '');
+      const acts = el('div', 'row');
+      c.append(top, el('p', '', d.desc), addr, acts);
+      flow.appendChild(c);
+      cards[d.id] = { d, st, stTxt, addr, acts, sig: '' };
+    }
+    $('dashGroups').appendChild(flow);
+  }
+}
+function setActs(card, sig, build) { if (card.sig === sig) return; card.sig = sig; card.acts.replaceChildren(); build(card.acts); }
+const openBtn = (url, primary = true) => { const a = el('a', 'btn' + (primary ? ' primary' : ''), 'Open ↗'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; return a; };
+const actBtn = (label, cls, fn, disabled) => { const b = el('button', cls, label); b.onclick = fn; b.disabled = !!disabled; return b; };
+function renderDash() {
+  const state = last ? (last.crashed ? 'crashed' : last.state) : 'offline';
+  const port = (last && last.port) || 8080, base = `http://127.0.0.1:${port}`;
+  const byId = {}; (agents || []).forEach(a => byId[a.id] = a);
+  for (const id in cards) {
+    const c = cards[id], d = c.d;
+    let cls = '', txt = '–';
+    if (d.kind === 'panel') {
+      cls = 'on'; txt = 'Always available';
+      setActs(c, 'p', box => box.append(openBtn(d.href)));
+    } else if (d.kind === 'model') {
+      const url = base + d.path; c.addr.textContent = url;
+      cls = state === 'ready' ? 'on' : state === 'loading' ? 'wait' : '';
+      txt = state === 'ready' ? 'Running' : state === 'loading' ? 'Model loading…' : 'Model is off';
+      setActs(c, 'm' + (state === 'ready') + url, box => { if (state === 'ready') box.append(openBtn(url)); });
+    } else {
+      const a = byId[id];
+      if (!a) { setActs(c, 'none', () => {}); }
+      else if (a.kind === 'app') {
+        cls = ''; txt = id === 'shell' ? 'Terminal' : 'Desktop app';
+        c.addr.textContent = { ghidra: 'tools\\ghidra', x64dbg: 'tools\\x64dbg', shell: 'Agent Shell.bat' }[id] || '';
+        setActs(c, 'app', box => box.append(actBtn(d.launch || 'Open', '', () => agentAction('start', a))));
+      } else {
+        c.addr.textContent = a.url ? a.url : `http://127.0.0.1:${a.port} · no page`;
+        cls = a.running ? 'on' : a.starting ? 'wait' : '';
+        txt = a.running ? 'Running' : a.starting ? 'Starting…' : 'Stopped';
+        setActs(c, 's' + a.running + a.starting, box => {
+          if (a.running) { if (a.url) box.append(openBtn(a.url)); box.append(actBtn('Stop', '', () => agentAction('stop', a))); }
+          else box.append(actBtn(a.starting ? 'Starting…' : 'Start', 'primary', () => agentAction('start', a), a.starting));
+        });
+      }
+    }
+    c.st.className = 'st ' + cls; c.stTxt.textContent = txt;
+  }
+}
+buildDash();
+
+// ---------- Model status ----------
+function render(s) {
+  last = s;
+  const state = s.crashed ? 'crashed' : s.state;
+  const labels = { ready: 'Ready', loading: 'Loading model…', stopped: 'Stopped', crashed: 'Stopped unexpectedly', offline: 'Off: run LLM Server.bat' };
+  $('pill').className = 'pill ' + state;
+  $('state').textContent = labels[state] || state;
+  const running = state === 'ready' || state === 'loading';
+  $('stateSub').textContent = state === 'ready' ? `port ${s.port} · ${s.mode === 'lan' ? 'shared on LAN' : 'this PC only'} · pid ${s.pid} · up ${fmtUp(s.uptime_s)}`
+    : state === 'loading' ? `Loading… ${fmtUp(s.uptime_s)} elapsed` : state === 'crashed' ? 'The model stopped on its own: see the server log below.' : state === 'offline' ? 'The panel is not running.' : 'Press Start to load the model.';
+
+  $('quitBtn').disabled = state === 'offline';
+  $('startBtn').disabled = busy || running || state === 'offline';
+  $('stopBtn').disabled = busy || !running;
+  $('restartBtn').disabled = busy || !running;
+  $('testBtn').disabled = busy || state !== 'ready';
+  if (!busy && running) $('lanChk').checked = s.mode === 'lan';
+
+  $('mAlias').textContent = s.model_name || (state === 'offline' ? '–' : 'No model selected');
+  $('mLine').textContent = [s.alias && s.alias !== '–' ? 'API name ' + s.alias : null, s.model_gb ? s.model_gb + ' GB' : null, s.version && s.version !== '–' ? 'llama.cpp ' + s.version : null].filter(Boolean).join(' · ') || '–';
+
+  // stats
+  const m = s.metrics || {};
+  $('sGen').textContent = m.gen_tps ? m.gen_tps.toFixed(1) : '–'; setBar('sGenBar', (m.gen_tps || 0) / 43);
+  $('sGenNote').textContent = m.tokens_predicted_total != null ? `${num(m.tokens_predicted_total)} tokens written so far` : 'last request';
+  $('sPp').textContent = m.prompt_tps ? Math.round(m.prompt_tps).toLocaleString() : '–'; setBar('sPpBar', (m.prompt_tps || 0) / 1050);
+  if (s.gpu) {
+    const pct = s.gpu.used_mb / s.gpu.total_mb;
+    $('sVram').textContent = (s.gpu.used_mb / 1024).toFixed(1); $('sVramOf').textContent = `/ ${(s.gpu.total_mb / 1024).toFixed(0)} GB`;
+    setBar('sVramBar', pct, pct > 0.92 ? 'warn' : '');
+    $('sVramNote').textContent = `${s.gpu.name.replace('NVIDIA GeForce ', '')} · ${s.gpu.util}% · ${s.gpu.temp} °C · ${Math.round(s.gpu.power_w)} W`;
+  }
+  const a = ramCfg && ramCfg.applied, cap = a && a.mode !== '1m' && a.ram_gb < ramCfg.max_gb ? a.ram_gb : null;
+  $('sRam').textContent = running ? gb(s.ram_gb) : '0';
+  $('sRamOf').textContent = cap ? `/ ${cap} GB` : running ? 'GB · no limit' : 'GB';
+  setBar('sRamBar', running ? s.ram_gb / (cap || (ramCfg ? ramCfg.total_gb : 32)) : 0, cap && s.ram_gb / cap > 0.95 ? 'warn' : '');
+  $('sRamNote').textContent = `${running ? gb(s.commit_gb) + ' GB committed · ' : ''}${gb(s.sys_ram_free_gb)} GB free on the PC`;
+  const busySlots = s.slots && s.slots.length ? s.slots.filter(x => x.busy).length : null;
+  $('sCtx').textContent = s.ctx ? Math.round(s.ctx / 1024) + 'k' : '–';
+  setBar('sCtxBar', busySlots != null ? busySlots / s.slots.length : 0);
+  $('sCtxNote').textContent = busySlots != null ? `slots busy ${busySlots} / ${s.slots.length}${m.draft_accept != null ? ' · MTP ' + Math.round(m.draft_accept * 100) + '% accepted' : ''}` : '2 slots share one pool';
+
+  // connect
+  const base = `http://127.0.0.1:${s.port || 8080}`;
+  $('metricsLink').href = base + '/metrics';
+  $('cBase').textContent = base + '/v1';
+  $('cModel').textContent = s.alias || '–';
+  const lan = running && s.mode === 'lan';
+  $('cLanBox').hidden = !lan;
+  if (lan) {
+    $('cLan').textContent = `http://${s.lan_ip}:${s.port}/v1`;
+    if (!$('keyBtn')) {
+      $('cKey').replaceChildren(el('span', 'code', 'required: copy it from here'), actBtn('Copy key', '', async () => { const k = await api('/api/key'); await navigator.clipboard.writeText(k.key); toast('API key copied'); }));
+      $('cKey').lastChild.id = 'keyBtn';
+    }
+  } else if ($('keyBtn') || !$('cKey').firstChild || $('cKey').firstChild.nodeType === 3) {
+    $('cKey').replaceChildren(el('span', 'code', 'any value (local only)'));
+  }
+
+  renderDash();
+  if (state === 'loading' || state === 'crashed') loadLog();
+}
+
+async function poll() {
+  clearTimeout(pollTimer);
+  try { render(await api('/api/status')); }
+  catch { render({ ...(last || {}), state: 'offline', crashed: false, alias: '–', model_name: null, model_file: null, model_gb: null, version: '–', port: 8080 }); }
+  pollTimer = setTimeout(poll, last && last.state === 'loading' ? 1000 : 2500);
+}
+
+async function action(path, msg, body) {
+  busy = true; render(last);
+  try { await api(path, { method: 'POST', body: JSON.stringify(body || {}) }); toast(msg); }
+  catch (e) { toast('Error: ' + e.message); }
+  busy = false; poll();
+}
+
+async function loadLog() {
+  try { const t = await api('/api/log?n=200'); const o = $('logOut'); const end = o.scrollTop + o.clientHeight >= o.scrollHeight - 8; o.textContent = t || '(empty)'; if (end) o.scrollTop = o.scrollHeight; } catch {}
+}
+
+// ---------- Agents ----------
+let agFolderSet = false;
+async function loadAgents() {
+  let r; try { r = await api('/api/agents'); } catch { return; }
+  if (!agFolderSet) { $('agFolder').value = localStorage.getItem('agFolder') || r.default_folder; agFolderSet = true; }
+  agents = r.agents;
+  renderDash();
+}
+async function agentAction(kind, a) {
+  const folder = $('agFolder').value.trim();
+  localStorage.setItem('agFolder', folder);
+  try {
+    await api('/api/agents/' + kind, { method: 'POST', body: JSON.stringify({ id: a.id, folder }) });
+    toast(kind === 'stop' ? `${a.name} stopped` : a.kind === 'app' ? `Opening ${a.name}…` : `Starting ${a.name}… (its page opens by itself)`);
+  } catch (e) { toast('Error: ' + e.message); }
+  loadAgents();
+}
+setInterval(loadAgents, 3000);
+loadAgents();
+
+// ---------- Models ----------
+let mdCfg = null, mdDirEdited = false;
+function fitHint(m) {
+  if (!mdCfg || !mdCfg.vram_gb) return null;
+  if (m.size_gb <= mdCfg.vram_gb - 1.5) return 'fits in VRAM: fastest';
+  if (m.size_gb <= mdCfg.vram_gb + mdCfg.ram_gb - 8) return 'GPU + RAM';
+  return 'bigger than VRAM + RAM: very slow';
+}
+async function loadModels() {
+  try { mdCfg = await api('/api/models'); } catch { return; }
+  if (!mdDirEdited && document.activeElement !== $('mdDir')) $('mdDir').value = mdCfg.dir;
+  $('mdNext').textContent = mdCfg.selected_name || 'none found';
+  $('mdReset').disabled = !mdCfg.custom;
+  const running = last && (last.state === 'ready' || last.state === 'loading');
+  const box = $('mdList'); box.replaceChildren();
+  if (!mdCfg.models.length) box.append(el('p', 'muted', 'No .gguf models in this folder yet. Download one into it and press Scan, or choose another folder.'));
+  for (const m of mdCfg.models) {
+    const row = el('div', 'mrow'), info = el('div', 'info'), top = el('div', 'row');
+    top.append(el('span', 'nm', m.name));
+    if (m.running) { const b = el('span', 'badge on'); b.append(el('span', 'dot'), document.createTextNode('Loaded')); top.append(b); }
+    else if (m.selected) top.append(el('span', 'badge acc', 'Loads on start'));
+    if (m.tuned) top.append(el('span', 'badge', 'Tuned'));
+    else if (m.profile) top.append(el('span', 'badge', 'Custom flags'));
+    const rel = m.folder.toLowerCase().startsWith(mdCfg.dir.toLowerCase()) ? m.folder.slice(mdCfg.dir.length).replace(/^\\/, '') : m.folder;
+    const parts = m.total_parts > 1 ? `${m.parts} of ${m.total_parts} parts` : null;
+    info.append(top, el('span', 'muted small', [m.size_gb + ' GB', parts, m.complete ? fitHint(m) : null, rel ? 'in ' + rel : null].filter(Boolean).join(' · ')));
+    row.append(info);
+    if (!m.complete) row.append(actBtn(`Incomplete (${m.parts}/${m.total_parts})`, '', null, true));
+    else if (!m.running && !(m.selected && !running)) row.append(actBtn(running ? 'Switch to this' : 'Use this', 'primary', () => pickModel(m), busy));
+    box.append(row);
+  }
+  const inList = mdCfg.models.some(m => m.selected);
+  $('mdNote').hidden = inList;
+  $('mdNote').textContent = !inList && mdCfg.selected
+    ? `The model that loads on start, ${mdCfg.selected_name}, is in another folder. Pick one here to switch.`
+    : 'Any GGUF model works: download one (for example from Hugging Face) into the folder, then press Scan. Split models (name-00001-of-00003.gguf) show up once.';
+}
+async function pickModel(m) {
+  const running = last && (last.state === 'ready' || last.state === 'loading');
+  if (running && !confirm(`Switch to ${m.name}?\n\nThe current model is unloaded and ${m.name} (${m.size_gb} GB) loads now. This takes a minute or so.`)) return;
+  busy = true; render(last);
+  try {
+    const r = await api('/api/models/select', { method: 'POST', body: JSON.stringify({ path: m.path }) });
+    toast(r.result === 'restart' ? `Loading ${m.name}…` : `${m.name} will load on the next start`);
+  } catch (e) { toast('Error: ' + e.message); }
+  busy = false; await loadModels(); poll();
+}
+async function setModelDir(dir) {
+  try {
+    const r = await api('/api/models/dir', { method: 'POST', body: JSON.stringify({ dir }) });
+    mdDirEdited = false; $('mdDir').value = r.dir; toast('Scanned ' + r.dir);
+  } catch (e) { toast('Error: ' + e.message); }
+  loadModels();
+}
+$('mdDir').oninput = () => { mdDirEdited = true; };
+$('mdDir').onkeydown = e => { if (e.key === 'Enter') setModelDir($('mdDir').value.trim()); };
+$('mdScan').onclick = () => setModelDir($('mdDir').value.trim());
+$('mdReset').onclick = () => setModelDir('');
+$('mdBrowse').onclick = async () => {
+  $('mdBrowse').disabled = true;
+  toast('A folder picker opened on your desktop (it may be behind this window)');
+  try { const r = await api('/api/models/browse', { method: 'POST' }); if (r.dir) await setModelDir(r.dir); }
+  catch (e) { toast('Error: ' + e.message); }
+  $('mdBrowse').disabled = false;
+};
+setInterval(() => { if (!mdDirEdited) loadModels(); }, 8000);
+loadModels();
+
+// ---------- RAM limit slider ----------
+let ramCfg = null, ramDirty = false;
+const fmtCtx = n => n >= 1024 ? Math.round(n / 1024) + 'k tokens (~' + Math.round(n * 0.75 / 1000) + 'k words)' : n;
+function planFor(gb) {
+  // the server sends the tier table; pick the highest tier that fits
+  let t = ramCfg.tiers[0];
+  for (const x of ramCfg.tiers) if (gb >= x.min_gb) t = x;
+  return { ...t, unlimited: gb >= ramCfg.max_gb };
+}
+function estSpeed(gb, ctx) {
+  // interpolate between the points measured on this PC
+  const pts = ramCfg.perf.map(x => [x.gb, x.gen, x.pp]).sort((x, y) => x[0] - y[0]);
+  let g = pts[pts.length - 1][1], pp = pts[pts.length - 1][2];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, ga, pa] = pts[i], [b, gb2, pb] = pts[i + 1];
+    if (gb >= a && gb <= b) { const f = (gb - a) / (b - a); g = ga + f * (gb2 - ga); pp = pa + f * (pb - pa); break; }
+  }
+  if (ctx >= 262144) return '~23 tok/s writing (slower: see note)';
+  return `~${Math.round(g)} tok/s writing · ~${Math.round(pp / 10) * 10} tok/s reading prompts`;
+}
+function renderRam() {
+  if (!ramCfg) return;
+  const in1m = ramCfg.mode === '1m';
+  const gb = +$('ramSlider').value;
+  $('maxBtn').disabled = busy || in1m;
+  $('maxBtn').textContent = in1m ? '1M context mode is on' : '1M context · max RAM';
+  const a = ramCfg.applied;
+  if (in1m && !ramDirty) {
+    $('ramVal').textContent = 'No limit'; $('ramOf').textContent = `of ${ramCfg.total_gb} GB · 1M context mode`;
+    $('ramLeft').textContent = 'the model may use what it needs';
+    $('pCtx').textContent = '1,048,576 tokens (~786k words)';
+    $('pSpeed').textContent = '~15–20 tok/s writing (estimate, untested)';
+    $('pCache').textContent = ramCfg.cache_max_gb + ' GB';
+    $('pNote').textContent = 'Drag the slider and click Apply to go back to a normal setting.';
+    $('pNow').textContent = a ? (a.mode === '1m' ? 'no limit · 1M context' : `${a.ram_gb} GB · ${Math.round(a.ctx / 1024)}k context`) : 'not running';
+    $('ramApply').disabled = true; $('ramApply').textContent = 'Apply';
+    $('ramApplyNote').textContent = 'Saved. Used every time the model starts.';
+    return;
+  }
+  const p = planFor(gb);
+  $('ramVal').textContent = p.unlimited ? 'No limit' : gb + ' GB';
+  $('ramOf').textContent = `of ${ramCfg.total_gb} GB`;
+  $('ramLeft').textContent = p.unlimited ? 'the model may use what it needs (~22 GB)' : `leaves at least ${Math.round(ramCfg.total_gb - gb)} GB for Windows, games and apps`;
+  $('pCtx').textContent = fmtCtx(p.ctx);
+  $('pSpeed').textContent = last && last.model_tuned === false ? 'not measured for this model' : estSpeed(gb, p.ctx);
+  $('pCache').textContent = p.cache_gb ? p.cache_gb + ' GB (faster repeat prompts)' : 'off';
+  $('pNote').textContent = p.note || '';
+  $('pNow').textContent = a ? (a.mode === '1m' ? 'no limit · 1M context' : `${a.ram_gb >= ramCfg.max_gb ? 'no limit' : a.ram_gb + ' GB'} · ${Math.round(a.ctx / 1024)}k context`) : 'not running';
+  const running = last && (last.state === 'ready' || last.state === 'loading');
+  const ctxChange = !a || p.ctx !== a.ctx || p.cache_gb !== a.cache_gb;
+  if (in1m) ramDirty = true;   // leaving 1M mode is always a change, even back to the same slider value
+  $('ramApply').disabled = !ramDirty || busy;
+  $('ramApply').textContent = running && ctxChange ? 'Apply (restarts model)' : 'Apply';
+  $('ramApplyNote').textContent = !ramDirty ? 'Saved. Used every time the model starts.' : running && !ctxChange ? 'Applies instantly, no restart.' : running ? 'Context changes need a reload (about 30 s).' : 'Saved for the next start.';
+}
+async function loadRam() {
+  try { ramCfg = await api('/api/settings'); } catch { return; }
+  const s = $('ramSlider');
+  s.min = ramCfg.min_gb; s.max = ramCfg.max_gb;
+  $('ramMinLbl').textContent = ramCfg.min_gb + ' GB'; $('ramMaxLbl').textContent = 'no limit';
+  if (!ramDirty) s.value = ramCfg.ram_gb;
+  renderRam();
+}
+$('ramSlider').oninput = () => { ramDirty = ramCfg.mode === '1m' || +$('ramSlider').value !== ramCfg.ram_gb; renderRam(); };
+$('maxBtn').onclick = async () => {
+  const running = last && (last.state === 'ready' || last.state === 'loading');
+  if (!confirm('Switch to 1M-token context with no RAM limit?\n\nThis is NOT tested on this PC. The model will use ~22–24 GB of RAM, write at ~15–20 tok/s, and reading a truly huge input can take 30–60 minutes.'
+      + (running ? '\n\nThe model will restart now.' : '\n\nIt will be used the next time the model starts.'))) return;
+  busy = true; render(last);
+  try {
+    const r = await api('/api/settings', { method: 'POST', body: JSON.stringify({ mode: '1m' }) });
+    toast(r.result === 'restart' ? 'Restarting with 1M context…' : '1M context mode saved');
+    ramDirty = false;
+  } catch (e) { toast('Error: ' + e.message); }
+  busy = false; await loadRam(); poll();
+};
+$('ramApply').onclick = async () => {
+  busy = true; render(last);
+  try {
+    const r = await api('/api/settings', { method: 'POST', body: JSON.stringify({ ram_gb: +$('ramSlider').value }) });
+    toast(r.result === 'restart' ? 'Restarting with the new limit…' : r.result === 'live' ? 'RAM limit applied' : 'Saved');
+    ramDirty = false;
+  } catch (e) { toast('Error: ' + e.message); }
+  busy = false; await loadRam(); poll();
+};
+setInterval(() => { if (!ramDirty) loadRam(); }, 5000);
+loadRam();
+
+// ---------- Buttons ----------
+$('startBtn').onclick = () => action('/api/start', 'Starting…', { lan: $('lanChk').checked });
+$('stopBtn').onclick = () => action('/api/stop', 'Shut down; VRAM released');
+$('restartBtn').onclick = () => action('/api/restart', 'Restarting…', { lan: $('lanChk').checked });
+$('quitBtn').onclick = async () => {
+  if (!confirm('Shut down the model and close the LLM Server window?')) return;
+  try { await api('/api/panel/quit', { method: 'POST' }); } catch {}
+  clearTimeout(pollTimer);
+  document.querySelector('main').innerHTML = '<section class="card"><h1>Everything is off</h1><p class="muted">Model, agents and panel are shut down. Run <b>LLM Server.bat</b> to start again.</p></section>';
+};
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); toast('Copied'); } catch { toast('Copy failed: select the text instead'); }
+});
+$('logRefresh').onclick = loadLog;
+$('testBtn').onclick = async () => {
+  busy = true; render(last);
+  $('testInfo').textContent = 'Running… (the model thinks first, so this can take a bit)';
+  $('testOut').hidden = true;
+  try {
+    const r = await api('/api/test', { method: 'POST' });
+    $('testInfo').innerHTML = `<span class="ok">OK</span> · ${r.gen_tps} tok/s generation · ${r.prompt_tps} tok/s prompt · ${r.tokens} tokens in ${r.seconds}s`
+      + (r.draft_accept != null ? ` · MTP draft acceptance ${Math.round(r.draft_accept * 100)}%` : '');
+    $('testOut').textContent = (r.content || '(empty answer)').trim();
+    $('testOut').hidden = false;
+  } catch (e) { $('testInfo').replaceChildren(el('span', 'err', 'Failed: ' + e.message)); }
+  busy = false; poll();
+};
+loadLog();
+poll();
+</script>
+</body>
+</html>

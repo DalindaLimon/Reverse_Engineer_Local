@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local LLM: developer docs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// Same colors / look as the panel (saved by its bottom-left widget; this page shares its storage).
+(function () {
+  var pick = function (k, ok, d) { try { var v = localStorage.getItem(k); return ok.indexOf(v) >= 0 ? v : d; } catch (e) { return d; } };
+  document.documentElement.className = 'th-' + pick('llmTheme', ['graphite', 'paper', 'phosphor', 'midnight', 'dusk'], 'graphite') +
+    ' lk-' + pick('llmLook', ['soft', 'sharp', 'terminal'], 'soft');
+})();
+</script>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --line:#262b36; --text:#e6e8ee; --muted:#8b93a7; --green:#3ecf8e; --amber:#f5b942; --red:#ef5b5b; --blue:#5b9cf5; --violet:#b48cf5; --sunk:#0b0d11; --text2:#d5d9e3; }
+  html.th-paper    { --bg:#f4f3ef; --card:#ffffff; --line:#dedad0; --text:#1b1c1f; --muted:#5d6069; --green:#17804a; --amber:#9a5a00; --red:#c22f3c; --blue:#2c58cf; --violet:#6d3fc0; --sunk:#efede7; --text2:#2a2c31; }
+  html.th-phosphor { --bg:#070b07; --card:#0d150d; --line:#213621; --text:#c9f5c4; --muted:#80ad7c; --green:#5cf26a; --amber:#e6c84b; --red:#ff6b5e; --blue:#5cf26a; --violet:#a6f0a0; --sunk:#050805; --text2:#b5e6b0; }
+  html.th-midnight { --bg:#0a0f1e; --card:#111a30; --line:#26324f; --text:#e8edf8; --muted:#98a6c4; --green:#4fd1a5; --amber:#ffb547; --red:#ff6b7a; --blue:#ffb547; --violet:#c9a6ff; --sunk:#070b17; --text2:#d3dbec; }
+  html.th-dusk     { --bg:#13101a; --card:#1b1725; --line:#352e47; --text:#eee9f7; --muted:#a9a0bf; --green:#6ad7a3; --amber:#f2b35b; --red:#ff7a8a; --blue:#c39bff; --violet:#c39bff; --sunk:#0e0b14; --text2:#ddd6ea; }
+  html.lk-terminal body { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 system-ui,"Segoe UI",sans-serif; }
+  .wrap { display:grid; grid-template-columns: 250px minmax(0,1fr); max-width: 1240px; margin: 0 auto; }
+  nav { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto; padding: 24px 16px; border-right: 1px solid var(--line); font-size: 13.5px; }
+  nav b { display:block; margin-bottom: 8px; font-size: 15px; }
+  nav input { width: 100%; margin: 0 0 12px; padding: 6px 9px; background:var(--sunk); border:1px solid var(--line); border-radius:6px; color:var(--text); font: inherit; }
+  nav a { display:block; color: var(--muted); text-decoration:none; padding: 2px 0; }
+  nav a.sub { padding-left: 12px; font-size: 12.5px; }
+  nav a:hover { color: var(--text); }
+  main { padding: 26px 40px 90px; min-width: 0; }
+  h1 { font-size: 27px; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 46px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  p, li { color: var(--text2); }
+  a { color: var(--blue); }
+  .lead { color: var(--muted); font-size: 16px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; background:var(--sunk); border:1px solid var(--line); padding: 1px 5px; border-radius: 5px; }
+  pre { position: relative; font-family: ui-monospace, Consolas, monospace; font-size: 12.8px; line-height: 1.5; background:var(--sunk); border:1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  pre .copy { position: absolute; top: 6px; right: 6px; font: 12px system-ui; background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  pre:hover .copy { opacity: 1; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  td code { white-space: nowrap; }
+  .box { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 8px; padding: 10px 16px; margin: 14px 0; }
+  .box.warn { border-left-color: var(--amber); } .box.danger { border-left-color: var(--red); } .box.ok { border-left-color: var(--green); }
+  .box p { margin: 4px 0; }
+  .m { display:inline-block; min-width: 44px; text-align:center; font: 600 11.5px ui-monospace,Consolas,monospace; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
+  .GET { background: #16324f; color: #8cc4ff; } .POST { background: #3a2a10; color: #ffc46b; }
+  .ep { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  .ep > div:first-child { font: 14px ui-monospace,Consolas,monospace; margin-bottom: 4px; }
+  .ep p { margin: 4px 0; }
+  .ep p code { overflow-wrap: anywhere; }
+  .diagram { font-family: ui-monospace, Consolas, monospace; font-size: 12.3px; line-height: 1.45; white-space: pre; background:var(--sunk); border:1px solid var(--line); border-radius: 8px; padding: 14px; overflow-x: auto; color:var(--text2); }
+  .qr { display:grid; grid-template-columns: repeat(auto-fit, minmax(270px,1fr)); gap: 10px; margin: 16px 0; }
+  .qr div { background: var(--card); border:1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .qr b { display:block; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .hide { display: none !important; }
+  @media (max-width: 900px) { td code { white-space: normal; word-break: break-all; } table { display: block; overflow-x: auto; } .wrap { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 18px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <b>Developer docs</b>
+  <input id="filter" placeholder="Filter sections… (press /)">
+  <div id="toc">
+  <a href="#quick">Quick reference</a>
+  <a href="#arch">Architecture</a>
+  <a class="sub" href="#procs">Processes &amp; ports</a>
+  <a class="sub" href="#lifetime">Lifetimes (job object)</a>
+  <a class="sub" href="#startup">Startup sequence</a>
+  <a href="#layout">File layout</a>
+  <a href="#config">Configuration</a>
+  <a class="sub" href="#configvars">config.ps1 variables</a>
+  <a class="sub" href="#flags">llama-server flags</a>
+  <a class="sub" href="#state">settings.json &amp; state files</a>
+  <a href="#planner">RAM planner</a>
+  <a href="#api">Panel HTTP API</a>
+  <a href="#frontend">Frontend (panel.html)</a>
+  <a href="#agents">Agents &amp; tools</a>
+  <a href="#recipes">Recipes</a>
+  <a href="#testing">Testing &amp; benchmarking</a>
+  <a href="#debug">Debugging</a>
+  <a href="#gotchas">Gotchas</a>
+  <a href="#versions">Versions</a>
+  </div>
+</nav>
+<main>
+<h1>Local LLM: developer docs</h1>
+<p class="lead">How the system is built and how to change it safely. For day-to-day use, see the <a href="guide.html">user guide</a>
+(also at <code>/guide</code> on the panel).</p>
+
+<!-- ==================================================================== -->
+<h2 id="quick">Quick reference</h2>
+<div class="qr">
+  <div><b>Run it</b><code>LLM Server.bat</code> (or <code>… nomodel</code>)</div>
+  <div><b>Panel</b><code>http://localhost:8079</code> · API under <code>/api/*</code></div>
+  <div><b>Model API</b><code>http://127.0.0.1:8080/v1</code> · model <code>qwen4-35b-a3b</code></div>
+  <div><b>Change server flags</b><code>config.ps1</code> → <code>$ServerArgs</code>, then Restart in the panel</div>
+  <div><b>Change RAM tiers</b><code>config.ps1</code> → <code>$RamTiers</code> / <code>$RamPerf</code></div>
+  <div><b>Add a tool to the panel</b><code>panel.ps1</code> → <code>$AgentDefs</code></div>
+  <div><b>Add an MCP server</b><code>agents\opencode-re.json</code> → <code>"mcp"</code></div>
+  <div><b>Test after changes</b><code>dev\smoke-test.ps1</code> (add <code>-WithModel</code> for the full run)</div>
+  <div><b>Measure speed</b><code>dev\bench.ps1</code> with the model running</div>
+  <div><b>Measure RAM</b><code>dev\memprobe.ps1</code> with LLM Server closed</div>
+  <div><b>Logs</b><code>logs\server.log</code> (+ <code>.prev</code>), <code>logs\agent-*.log</code></div>
+  <div><b>Edit, then reload</b>HTML: refresh the browser. <code>.ps1</code>: close and reopen LLM Server.</div>
+</div>
+
+<!-- ==================================================================== -->
+<h2 id="arch">Architecture</h2>
+<h3 id="procs">Processes &amp; ports</h3>
+<div class="diagram">LLM Server.bat ─► powershell panel.ps1  (console window "Local LLM", owns the job object)
+                     │  HttpListener  localhost:8079  ── panel.html, /guide, /dev, /api/*
+                     │
+                     ├─► llama-server.exe        127.0.0.1:8080  (0.0.0.0 in LAN mode)   [in job, RAM-capped]
+                     ├─► cmd ─► opencode web     127.0.0.1:4096  coding agent UI           [in job]
+                     ├─► cmd ─► opencode web     127.0.0.1:4097  RE agent UI               [in job]
+                     ├─► cmd ─► java (Ghidra)    127.0.0.1:8089  headless GhidraMCP        [in job]
+                     └─► Ghidra GUI / x64dbg / Agent Shell                                 [NOT in job]
+
+opencode-re ──stdio──► bridge-mcp-ghidra.exe ──HTTP──► :8089 (headless or GUI plugin)
+            ──stdio──► r2mcp.exe (radare2 libs on PATH)
+            ──stdio──► x64dbg.py ──HTTP──► :8888 (x64dbg plugin, disabled by default)</div>
+<table>
+  <tr><th>Port</th><th>Process</th><th>Bind</th><th>Auth</th></tr>
+  <tr><td>8079</td><td>panel.ps1 (HttpListener)</td><td>localhost / 127.0.0.1 only</td><td>Host-header check + <code>X-LLM-Panel: 1</code> on POST</td></tr>
+  <tr><td>8080</td><td>llama-server</td><td>127.0.0.1 (LAN mode: 0.0.0.0)</td><td>none locally; LAN mode: <code>api-key.txt</code></td></tr>
+  <tr><td>4096 / 4097</td><td>opencode web (coding / RE)</td><td>127.0.0.1</td><td>none (loopback only)</td></tr>
+  <tr><td>8089</td><td>GhidraMCP (headless or GUI plugin)</td><td>127.0.0.1</td><td>none (loopback only)</td></tr>
+  <tr><td>8888</td><td>x64dbg MCP plugin</td><td>127.0.0.1</td><td>none</td></tr>
+</table>
+
+<h3 id="lifetime">Lifetimes: the job object</h3>
+<p>The core guarantee is that <b>closing the Local LLM window stops everything that uses GPU or RAM</b>. It works like this:</p>
+<ul>
+  <li><code>config.ps1</code> compiles a small C# class <code>LlmKillJob</code> (via <code>Add-Type</code>). <code>[LlmKillJob]::Add($handle)</code>
+      creates one job object with <code>JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE</code> on first use and assigns the process to it.</li>
+  <li>Only <b>panel.ps1's PowerShell process</b> holds the job handle. When that process ends in any way (X button, Ctrl+C,
+      crash, Task Manager), Windows closes the handle and kills every process in the job, including children they spawned later.</li>
+  <li><code>Start-LlamaServer</code> adds llama-server. If the assignment fails, the server is killed immediately, so an
+      untied server never exists.</li>
+  <li><code>Start-Agent</code> adds <code>kind='server'</code> tools (their <code>cmd.exe</code>; node/java children inherit the job).</li>
+  <li><code>kind='app'</code> tools (Ghidra GUI, x64dbg, Agent Shell) are deliberately <b>not</b> added, so closing the panel never loses unsaved work.</li>
+  <li>On startup the panel kills any llama-server that is already running (it can't be in the job), so the rule always holds.</li>
+</ul>
+<div class="box warn"><p>Don't add panel.ps1's own process to the job. Anything it starts with <code>Start-Process</code>, including the browser it opens, would inherit the job and get killed.</p></div>
+<p><code>[LlmKillJob]::CapRam($handle, $bytes)</code> sets a hard working-set maximum via <code>SetProcessWorkingSetSizeEx</code>
+(<code>QUOTA_LIMITS_HARDWS_MAX_ENABLE</code>). <code>$bytes = 0</code> removes the cap. It can be called on a running process; that's how
+slider changes within a tier apply live.</p>
+
+<h3 id="startup">Startup sequence (panel.ps1)</h3>
+<ol>
+  <li>Dot-source <code>config.ps1</code> (variables, planner, <code>LlmKillJob</code>, Start/Stop helpers).</li>
+  <li>Start the HttpListener on <code>localhost:8079</code> (+ <code>127.0.0.1:8079</code> if allowed). If the port is busy, open the
+      existing panel and exit.</li>
+  <li>Kill any stray llama-server and delete stale <code>server.pid</code>/<code>server.mode</code>.</li>
+  <li>Unless <code>-NoModel</code>: <code>Start-LlamaServer</code> → plan from <code>settings.json</code> → args → start → job → RAM cap → state files.</li>
+  <li>Unless <code>-NoBrowser</code>: open the panel in the default browser.</li>
+  <li>Request loop: <code>BeginGetContext</code> + <code>WaitOne(500)</code>, so Ctrl+C works, and every idle 500 ms it checks for "Model ready" or a crash
+      (<code>server.pid</code> present but no process = crashed).</li>
+  <li><code>finally</code>: stop llama-server and the listener (normal exit / Ctrl+C; window close relies on the job).</li>
+</ol>
+<p>The loop is <b>single-threaded</b>: a long request (e.g. <code>/api/test</code>, up to 300 s) blocks other API calls until it finishes.</p>
+
+<!-- ==================================================================== -->
+<h2 id="layout">File layout</h2>
+<pre>local-llm\          (the folder you cloned; any drive)
+├─ LLM Server.bat          launcher: runs panel.ps1 in a console window (arg "nomodel" → -NoModel)
+├─ Agent Shell.bat         cmd with agents\bin on PATH (+ XDG/uv/npm dirs), optional arg = start folder
+├─ config.ps1              ALL server settings, RAM planner, LlmKillJob, Start/Stop-LlamaServer   ← edit here
+├─ panel.ps1               HTTP server + API + agents launcher (dot-sources config.ps1)
+├─ panel.html              the panel UI (served fresh on every GET /)
+├─ settings.json           user choices from the panel: {"ram_gb": 20, "mode": ""}
+├─ api-key.txt             LAN API key (created on first LAN start)
+├─ README.md
+├─ docs\guide.html         user guide            (served at /guide)
+├─ docs\developer.html     this page             (served at /dev)
+├─ dev\smoke-test.ps1      API/regression test
+├─ dev\bench.ps1           speed benchmark against the running server
+├─ dev\memprobe.ps1        RAM/VRAM/speed probe at a given context + cap
+├─ bin\                    llama.cpp CUDA 13.5 build; bin\VERSION.txt = build tag
+├─ models\Qwen4-35B-A3B\   GGUF shard 1 (weights) + shard 2 (10.7 GB engram, read lazily)
+├─ logs\                   server.log(.prev/.out), server.pid/.mode/.plan.json, agent-*.log
+├─ agents\
+│  ├─ bin\                 _env.cmd + launchers: opencode(-re)(-web).cmd, qwen.cmd, ghidra(-mcp).cmd, x64dbg.cmd
+│  ├─ opencode-code.json   OpenCode config without MCP
+│  ├─ opencode-re.json     OpenCode config with ghidra / radare2 (x64dbg, ida disabled)
+│  ├─ ghidra-headless.ps1  starts GhidraMCPHeadlessServer on 127.0.0.1:8089
+│  ├─ node\                npm --prefix install: opencode-ai, @qwen-code/qwen-code
+│  ├─ venv\  python\       Python 3.13 (uv-managed) + bridge-mcp-ghidra, ida-pro-mcp, mcp, requests
+│  ├─ mcp\                 downloaded bridges: ghidra-mcp (zip+whl), r2mcp.exe, x64dbg-mcp\x64dbg.py
+│  └─ home\                XDG dirs: OpenCode config/data/state/cache (sessions live here)
+├─ tools\                  ghidra\ (Ghidra 12.2 +GhidraMCP extension), jdk\ (Java 25), node\ (Node.js), ghidra-data\ (settings/cache/temp/projects),
+│                          x64dbg\ (+MCPx64dbg plugin), radare2\
+└─ work\                   scratch projects</pre>
+
+<!-- ==================================================================== -->
+<h2 id="config">Configuration</h2>
+<h3 id="configvars">config.ps1 variables</h3>
+<table>
+  <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+  <tr><td><code>$Root</code></td><td>the folder of config.ps1</td><td>Install root. The .bat/.cmd launchers find it from their own location (<code>%~dp0</code>). The only absolute paths are in <code>agents\opencode-re.json</code>, which <code>install.ps1</code> writes from <code>opencode-re.template.json</code>: re-run <code>install.ps1</code> if you move the folder (it skips everything already installed).</td></tr>
+  <tr><td><code>$Exe</code></td><td><code>bin\llama-server.exe</code></td><td>Server binary. <code>Get-ServerProcess</code> matches on this exact path.</td></tr>
+  <tr><td><code>$DefaultModelDir</code></td><td><code>models\</code></td><td>Folder the Models card scans until another one is chosen (then <code>settings.json</code> → <code>model_dir</code>).</td></tr>
+  <tr><td><code>$DefaultModel</code></td><td>Qwen4 shard 1</td><td>Loaded until a model is picked in the panel (<code>settings.json</code> → <code>model</code>). If neither exists, the first complete model found is used.</td></tr>
+  <tr><td><code>$ModelProfiles</code></td><td>Qwen4 entry</td><td>Extra flags per model, matched by regex on the file name; first match wins. <code>tuned = $true</code> means the panel's speed estimates were measured with it. Unmatched models get only <code>$ServerArgs</code> and the sampling defaults stored in their GGUF.</td></tr>
+  <tr><td><code>$Alias</code></td><td><code>qwen4-35b-a3b</code></td><td>Model id exposed by the API, the same whichever model is loaded (llama-server serves one model and ignores the name in requests), so the OpenCode configs and <code>qwen.cmd</code> keep working after a switch.</td></tr>
+  <tr><td><code>$Port</code> / <code>$PanelPort</code></td><td>8080 / 8079</td><td>Model server / panel. Overridable with <code>$env:LLM_PORT</code> / <code>$env:LLM_PANEL_PORT</code> for a second test copy.</td></tr>
+  <tr><td><code>$Ctx</code></td><td>131072</td><td>Placeholder only: the planner always overrides <code>-c</code>.</td></tr>
+  <tr><td><code>$RamTiers</code>, <code>$RamPerf</code>, <code>$MaxCtx</code></td><td>see <a href="#planner">planner</a></td><td>Slider behavior.</td></tr>
+  <tr><td><code>$RamMaxGB</code></td><td>total − 4</td><td>Top of the slider = "no limit".</td></tr>
+  <tr><td><code>$SettingsFile</code>, <code>$PlanFile</code>, <code>$PidFile</code>, <code>$ModeFile</code>, <code>$LogFile</code>, <code>$KeyFile</code></td><td>see <a href="#state">state files</a></td><td></td></tr>
+</table>
+
+<h3 id="flags">llama-server flags (<code>$ServerArgs</code>) and why</h3>
+<table>
+  <tr><th>Flag</th><th>Why</th></tr>
+  <tr><td><code>-c N</code></td><td>Replaced at start by the planner's context.</td></tr>
+  <tr><td><code>-np 2 -kvu</code></td><td>2 slots sharing one unified KV pool: one chat can use the whole context, and an agent's side request doesn't block.</td></tr>
+  <tr><td><code>-b 2048 -ub 2048</code></td><td>Big physical batches. CPU-resident experts get streamed to the GPU for prompt processing: about 1,100 tok/s vs 353 at ub 512.</td></tr>
+  <tr><td><code>-fa on -ctk q8_0 -ctv q8_0</code></td><td>Flash attention + 8-bit KV. The KV cache is tiny anyway (about 340 MiB at 128k).</td></tr>
+  <tr><td><code>-t 8</code></td><td>Physical cores of the 7800X3D.</td></tr>
+  <tr><td><code>--load-mode mmap</code>, <code>--lazy-mode on</code> (Qwen4 profile)</td><td>Memory-map the weights. The 10.7 GB engram (n-gram table) is read row-by-row from the SSD on demand instead of being kept resident.</td></tr>
+  <tr><td><code>--fit-target 1024</code></td><td><code>--fit</code> (on by default) places MoE experts between GPU and CPU automatically, leaving 1 GB of VRAM free.
+      <b>It turns itself off if any <code>-ot</code> is given</b>, which caused a CUDA OOM during setup.</td></tr>
+  <tr><td><code>--spec-type draft-mtp --spec-draft-n-max 2</code> (Qwen4 profile)</td><td>Uses the model's built-in MTP head for speculative decoding: about +20–30% generation, 60–70% acceptance. Depth 2 is Unsloth's recommendation.</td></tr>
+  <tr><td><code>--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0</code> (Qwen4 profile)</td><td>Qwen4's recommended thinking/coding sampling.</td></tr>
+  <tr><td><code>--jinja --metrics</code></td><td>Chat template (tool calling) and the Prometheus <code>/metrics</code> endpoint the panel reads.</td></tr>
+  <tr><td><i>added at start</i>: <code>--cache-ram MiB</code></td><td>Prompt cache size from the tier (0/1/2/4 GB).</td></tr>
+  <tr><td><i>LAN mode</i>: <code>--host 0.0.0.0 --api-key-file</code></td><td>Added by <code>Start-LlamaServer -Lan</code>.</td></tr>
+</table>
+<p>Tried and rejected: <code>--no-repack</code> (no RAM saved, slower), <code>--cache-ram 0</code> (no RAM saved), <code>-ot per_layer_token_embd=CPU</code>
+(disables <code>--fit</code> → OOM), <code>--load-mode none</code> (incompatible with lazy engram).</p>
+
+<h3 id="state">settings.json &amp; state files</h3>
+<table>
+  <tr><th>File</th><th>Written by</th><th>Content</th></tr>
+  <tr><td><code>settings.json</code></td><td><code>Save-Settings</code> (panel slider / 1M button)</td><td><code>{"ram_gb": 20, "mode": "", "model_dir": "", "model": ""}</code>. <code>mode</code> is <code>""</code> or <code>"1m"</code>; empty <code>model_dir</code> / <code>model</code> mean the defaults.
+      Read on every model start. Every writer (<code>Save-Settings</code>, <code>Write-Settings</code>) keeps the keys it doesn't change.</td></tr>
+  <tr><td><code>logs\server.model</code></td><td>model start</td><td>Path of the model the running server loaded (removed on stop).</td></tr>
+  <tr><td><code>logs\server.plan.json</code></td><td><code>Set-LlamaRamCap</code></td><td>The plan in effect for the running server: <code>{ram_gb, ctx, cache_gb, unlimited, mode}</code>. Deleted on stop.</td></tr>
+  <tr><td><code>logs\server.pid</code></td><td><code>Start-LlamaServer</code></td><td>PID. If present with no process → panel reports "stopped unexpectedly".</td></tr>
+  <tr><td><code>logs\server.mode</code></td><td><code>Start-LlamaServer</code></td><td><code>local</code> or <code>lan</code>. The panel adds the bearer key to its own calls in LAN mode.</td></tr>
+  <tr><td><code>logs\server.log</code></td><td>llama-server stderr</td><td>Rotated to <code>.prev</code> on each start. stdout goes to <code>server.log.out</code>.</td></tr>
+  <tr><td><code>api-key.txt</code></td><td>first LAN start</td><td>32-char key. Delete it to rotate.</td></tr>
+</table>
+
+<!-- ==================================================================== -->
+<h2 id="planner">RAM planner (slider → context)</h2>
+<pre>Get-RamPlan(gb, mode):
+  if mode == "1m":  → { ram_gb: max, ctx: 1048576, cache_gb: 4, unlimited: true }
+  tier = highest $RamTiers entry with min_gb ≤ gb
+  → { ram_gb: gb, ctx: tier.ctx, cache_gb: tier.cache_gb, unlimited: gb ≥ $RamMaxGB }</pre>
+<table>
+  <tr><th>min_gb</th><th>ctx</th><th>cache_gb</th><th>measured (128k ctx, warm)</th></tr>
+  <tr><td>8</td><td>32768</td><td>0</td><td>9 GB cap: 27 gen / 240 pp tok/s</td></tr>
+  <tr><td>12</td><td>65536</td><td>1</td><td>12 GB cap: 33 / 320</td></tr>
+  <tr><td>16</td><td>131072</td><td>2</td><td>16 GB cap: 39 / 470 · no cap (about 22 GB): 43 / 1050</td></tr>
+  <tr><td>24</td><td>262144</td><td>4</td><td>no cap: about 23 gen (the bigger cache takes VRAM from the experts)</td></tr>
+</table>
+<p><b>Apply rule</b> (<code>POST /api/settings</code>): if the server runs and the new plan has the same <code>ctx</code> and <code>cache_gb</code> as
+<code>server.plan.json</code>, only the cap changes (<code>result: "live"</code>). Otherwise the server restarts (<code>"restart"</code>).
+Not running → <code>"saved"</code>. That's why <code>cache_gb</code> is fixed per tier: a per-GB value would force a restart on every move.</p>
+<p><b>Why context barely moves RAM:</b> Qwen4 is hybrid (recurrent layers + full attention every 4th layer, compressed KV), so the KV cache is
+about 2.6 KB/token and sits in VRAM. RAM is dominated by the CPU-resident experts (about 11 GB, ~13–14 GB private) plus mapped file pages.
+The cap trims mapped and private pages to the standby list or pagefile. Speed degrades gracefully because standby pages soft-fault back.</p>
+<p><code>$RamPerf</code> points (<code>{gb, gen, pp}</code>) feed the panel's speed estimate (linear interpolation; 256k tier shows a fixed "~23 tok/s").
+<b>Re-measure</b> after changing the model, the flags or the GPU:</p>
+<pre># close LLM Server first
+.\dev\memprobe.ps1 -ProbeCtx 131072 -Warm -Rounds 3
+foreach ($c in 16, 12, 9) { .\dev\memprobe.ps1 -ProbeCtx 131072 -Warm -Rounds 3 -CapGB $c -Tag "-cap$c" }
+.\dev\memprobe.ps1 -ProbeCtx 262144 -Warm -Rounds 2 -Verbosity 4</pre>
+<p>Then update <code>$RamTiers</code>, <code>$RamPerf</code> and the comment block above them, and the table in <code>docs\guide.html#ram</code>.</p>
+
+<!-- ==================================================================== -->
+<h2 id="api">Panel HTTP API</h2>
+<div class="box"><p><b>Base</b> <code>http://localhost:8079</code>. Responses are JSON unless noted.
+<b>Rules:</b> the <code>Host</code> header must be <code>localhost:8079</code> or <code>127.0.0.1:8079</code> (blocks DNS rebinding), and every
+<code>POST</code> needs the header <code>X-LLM-Panel: 1</code> (a custom header forces a CORS preflight, which the panel never answers, so other
+websites can't trigger actions). Otherwise you get <code>403</code>. Errors are <code>500 {"ok":false,"error":"…"}</code>.</p></div>
+
+<h3>Pages</h3>
+<div class="ep"><div><span class="m GET">GET</span>/</div><p>panel.html (read from disk on each request, so HTML edits only need a browser refresh).</p></div>
+<div class="ep"><div><span class="m GET">GET</span>/guide · /dev</div><p>docs\guide.html · docs\developer.html</p></div>
+
+<h3>Model</h3>
+<div class="ep"><div><span class="m GET">GET</span>/api/status</div>
+<p>Everything the panel shows. <code>state</code>: <code>stopped</code> | <code>loading</code> | <code>ready</code>; <code>crashed: true</code> when the pid file outlived the process.</p>
+<pre>{ "state":"ready", "alias":"qwen4-35b-a3b", "port":8080, "version":"b13083",
+  "model_name":"Qwen4-35B-A3B-UD-Q4_K_XL", "model_file":"…-00001-of-00002.gguf", "model_gb":33.8, "model_tuned":true,
+  "lan_ip":"192.168.1.20", "mode":"local",
+  "pid":36324, "uptime_s":71, "ram_gb":7.1, "commit_gb":12.7, "ctx":131072,
+  "slots":[{"id":0,"busy":false},{"id":1,"busy":false}],
+  "metrics":{"gen_tps":41.1,"prompt_tps":1146,"tokens_predicted_total":600,"prompt_tokens_total":52768,
+             "requests_processing":0,"draft_accept":0.59},
+  "gpu":{"name":"NVIDIA GeForce RTX 4070","used_mb":11500,"total_mb":12282,"util":9,"temp":46,"power_w":39.9},
+  "sys_ram_free_gb":13.3, "crashed":false }</pre>
+<p><code>gen_tps</code> / <code>prompt_tps</code> are computed from deltas of the <code>*_total</code> counters between polls (llama.cpp's
+<code>*_tokens_seconds</code> gauges reset on every scrape).</p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/start · /api/restart</div><p>Body <code>{"lan": false}</code>. Restart without <code>lan</code> keeps the current mode. Returns <code>{"ok":true,"started":true}</code> immediately; poll status.</p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/stop</div><p>Unloads the model, keeps the panel. <code>{"ok":true,"stopped":true}</code></p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/test</div><p>Runs a short coding prompt (blocking, up to 300 s). <code>409</code> if not ready.
+<code>{"ok":true,"content":"…","gen_tps":40.9,"prompt_tps":…,"tokens":135,"draft_accept":0.66,"seconds":20}</code></p></div>
+<div class="ep"><div><span class="m GET">GET</span>/api/log?n=200</div><p>Plain text: last <i>n</i> lines of server.log (or .prev).</p></div>
+<div class="ep"><div><span class="m GET">GET</span>/api/key</div><p><code>{"key":"…"}</code>, the LAN API key (or null).</p></div>
+
+<h3>RAM slider</h3>
+<div class="ep"><div><span class="m GET">GET</span>/api/settings</div>
+<pre>{ "ram_gb":20, "mode":"", "total_gb":32, "min_gb":8, "max_gb":28, "max_ctx":1048576, "cache_max_gb":4,
+  "tiers":[{"min_gb":8,"ctx":32768,"cache_gb":0,"note":"…"}, …],
+  "perf":[{"gb":8,"gen":25,"pp":210}, …],
+  "applied":{"ram_gb":20,"ctx":131072,"cache_gb":2,"unlimited":false,"mode":""} }   // applied = null when stopped</pre></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/settings</div>
+<p>Body <code>{"ram_gb": 16}</code> (slider; clears 1M mode) or <code>{"mode": "1m"}</code> (red button). Values are clamped to min/max.
+Returns <code>{"ok":true,"result":"live"|"restart"|"saved","plan":{…}}</code>.</p></div>
+
+<h3>Models</h3>
+<div class="ep"><div><span class="m GET">GET</span>/api/models</div>
+<p>Scans the model folder (3 levels of subfolders). Split models appear once, by part 1; <code>mmproj</code> and <code>imatrix</code> files are skipped.</p>
+<pre>{ "dir":"D:\\models", "default_dir":"C:\\local-llm\\models", "custom":true,
+  "selected":"D:\\models\\Qwen4…-00001-of-00002.gguf", "selected_name":"Qwen4-35B-A3B-UD-Q4_K_XL", "running":null,
+  "vram_gb":12, "ram_gb":32,
+  "models":[{"path":"…","name":"Qwen4-35B-A3B-UD-Q4_K_XL","folder":"…","size_gb":33.8,"parts":2,"total_parts":2,
+             "complete":true,"tuned":true,"profile":true,"selected":true,"running":false}, …] }</pre></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/models/dir</div><p>Body <code>{"dir":"D:\\models"}</code> to scan another folder, <code>{"dir":""}</code> for the default. Error if the folder doesn't exist.</p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/models/browse</div><p>Opens a Windows folder picker on the PC's screen (separate STA PowerShell process) and waits for it.
+<code>{"ok":true,"dir":"D:\\models"}</code>, or <code>dir: null</code> if cancelled. The client then calls <code>/api/models/dir</code>.</p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/models/select</div><p>Body <code>{"path":"…"}</code>. Only a <b>complete</b> model from the current folder's scan is accepted.
+Saved to <code>settings.json</code>; if the model is running it restarts with the new one. <code>{"ok":true,"result":"saved"|"restart"}</code></p></div>
+
+<h3>Agents &amp; tools</h3>
+<div class="ep"><div><span class="m GET">GET</span>/api/agents</div>
+<pre>{ "agents":[{"id":"code-web","name":"OpenCode: coding","kind":"server","port":4096,"url":"http://127.0.0.1:4096",
+             "folder":true,"running":false,"starting":false}, …],
+  "default_folder":"C:\\local-llm\\work" }</pre>
+<p><code>running</code> = something listens on the port. <code>starting</code> = launched by this panel, process alive, port not up yet. Apps have <code>running: null</code>.</p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/agents/start</div><p>Body <code>{"id":"code-web","folder":"C:\\code\\proj"}</code>. Errors for an unknown id or a missing folder. No-op if the port is already listening.</p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/agents/stop</div><p>Body <code>{"id":"code-web"}</code>. Kills the process tree of the launcher and of whatever owns the port (<code>taskkill /T /F</code>).</p></div>
+
+<h3>Panel</h3>
+<div class="ep"><div><span class="m GET">GET</span>/api/ping</div><p><code>{"ok":true}</code>, liveness.</p></div>
+<div class="ep"><div><span class="m POST">POST</span>/api/panel/quit</div><p>Stops the model and the panel; the console window closes. Same effect as closing the window.</p></div>
+
+<h3>Calling it from scripts</h3>
+<pre># PowerShell
+$h = @{ 'X-LLM-Panel' = '1' }
+Invoke-RestMethod http://localhost:8079/api/status
+Invoke-RestMethod http://localhost:8079/api/settings -Method Post -Headers $h -ContentType 'application/json' -Body '{"ram_gb":16}'
+Invoke-RestMethod http://localhost:8079/api/start -Method Post -Headers $h -ContentType 'application/json' -Body '{"lan":false}'</pre>
+<pre># curl.exe (Windows)
+curl.exe -s http://localhost:8079/api/status
+curl.exe -s -X POST -H "X-LLM-Panel: 1" -H "Content-Type: application/json" -d "{\"ram_gb\":16}" http://localhost:8079/api/settings</pre>
+
+<!-- ==================================================================== -->
+<h2 id="frontend">Frontend (panel.html)</h2>
+<ul>
+  <li>One file, no build step, no external resources (works offline, nothing leaves the PC). Plain JS, <code>$ = id =&gt; document.getElementById(id)</code>.</li>
+  <li><code>api(path, opts)</code> wraps <code>fetch</code> and always sends <code>X-LLM-Panel: 1</code>; it throws with the server's <code>error</code> text.</li>
+  <li>Polling: <code>poll()</code> → <code>/api/status</code> every 2.5 s (1 s while loading) → <code>render(s)</code>.
+      <code>loadAgents()</code> every 3 s. <code>loadRam()</code> every 5 s unless the slider has unsaved changes (<code>ramDirty</code>).</li>
+  <li><code>busy</code> disables buttons during an action; <code>action(path, toastText, body)</code> is the generic POST helper.</li>
+  <li>The speed estimate (<code>estSpeed</code>) and tier preview (<code>planFor</code>) run client-side from <code>/api/settings</code> data, so tiers live only in <code>config.ps1</code>.</li>
+  <li>Styling: three independent class groups on <code>&lt;html&gt;</code>, set by an inline script in <code>&lt;head&gt;</code> before first paint and saved in
+      <code>localStorage</code> (<code>llmTheme</code>, <code>llmLook</code>, <code>llmSpace</code>):
+      colors <code>th-graphite|paper|phosphor|midnight|dusk</code> (<code>--bg --panel --panel2 --line --text --muted --accent --on-accent --ok --warn --bad --sunk</code>),
+      look <code>lk-soft|sharp|terminal</code> (<code>--r --rs --pill --shadow --font --head --tt --ls</code>),
+      spacing <code>sp-compact|cozy|roomy</code> (<code>--pad --gap --fs --ctl</code>). Always style with these variables, never fixed colors, so every combination works.</li>
+  <li>Reusable classes: <code>.card</code>, <code>.flow</code> (wrapping flex row), <code>.row</code>/<code>.between</code>, <code>.h2</code>, <code>.h3</code>, <code>.label</code>, <code>.muted</code>, <code>.mono</code>, <code>.small</code>/<code>.tiny</code>,
+      <code>.stat</code> + <code>.bar</code>, <code>.tile</code>, <code>.copyrow</code>; buttons are styled by default, plus <code>.primary</code> (accent) and <code>.red</code> (danger); <code>&lt;a class="btn"&gt;</code> for link buttons.</li>
+  <li>The palette widget (bottom left, <code>.appear</code>) is built from the <code>THEMES</code>, <code>LOOKS</code>, <code>SPACES</code> lists in the script. To add a color theme: add an <code>html.th-NAME</code> rule, add it to <code>THEMES</code> and to the allowed list in the <code>&lt;head&gt;</code> script (also in <code>docs/guide.html</code> and <code>docs/developer.html</code>, which map it onto their own variables).</li>
+  <li>Dashboards &amp; tools cards come from the <code>DASH</code> list. <code>kind: 'model'</code> = a llama-server page (shown as running when the model is Ready),
+      <code>'panel'</code> = a panel route, <code>'agent'</code> = an entry from <code>/api/agents</code> (same <code>id</code> as in <code>$AgentDefs</code>). <code>renderDash()</code> only rebuilds a card's buttons when its state changes.</li>
+</ul>
+<h3>Add a card</h3>
+<pre>&lt;!-- panel.html, inside &lt;main&gt; --&gt;
+&lt;section class="card" id="myCard"&gt;&lt;h2 class="h2"&gt;My card&lt;/h2&gt;&lt;p&gt;&lt;span class="muted"&gt;Value&lt;/span&gt; &lt;b id="myVal"&gt;–&lt;/b&gt;&lt;/p&gt;&lt;/section&gt;
+
+// in render(s):
+$('myVal').textContent = s.someField ?? '–';</pre>
+<h3>Add a dashboard link</h3>
+<pre>// panel.html, in DASH, inside the group you want:
+{ id: 'mytool', tag: ':9000', name: 'My tool', kind: 'panel', href: 'http://127.0.0.1:9000', desc: 'What it is for, in one line.' }</pre>
+<p>Add <code>someField</code> to <code>Get-Status</code> in panel.ps1 (keep it fast: it runs every 1–2.5 s).</p>
+
+<!-- ==================================================================== -->
+<h2 id="agents">Agents &amp; tools</h2>
+<h3>$AgentDefs (panel.ps1)</h3>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td><code>name</code></td><td>Label in the panel.</td></tr>
+  <tr><td><code>kind</code></td><td><code>server</code>: background process, in the job, status = port listening, Start/Stop/Open UI.
+      <code>app</code>: desktop program, not in the job, only "Open".</td></tr>
+  <tr><td><code>port</code></td><td>Port the server listens on (used for status and stop).</td></tr>
+  <tr><td><code>cmd</code></td><td>Launcher in <code>agents\bin\</code>, run as <code>cmd /c</code>, hidden, stdout/err → <code>logs\agent-&lt;id&gt;.log(.err)</code>.</td></tr>
+  <tr><td><code>folder</code></td><td><code>$true</code>: started with the panel's project folder as working directory (validated to exist).</td></tr>
+  <tr><td><code>url</code></td><td>"Open UI ↗" target, or <code>$null</code>.</td></tr>
+</table>
+<h3>Recipe: add a tool to the panel</h3>
+<pre># 1. agents\bin\my-tool.cmd
+@echo off
+call "%~dp0_env.cmd"
+my-tool --port 4200 %*
+
+# 2. panel.ps1 → $AgentDefs
+'my-tool' = @{ name = 'My tool'; kind = 'server'; port = 4200; cmd = 'my-tool.cmd'; folder = $true; url = 'http://127.0.0.1:4200' }
+
+# 3. dev\smoke-test.ps1: bump the expected agent count (6 → 7). Restart LLM Server.</pre>
+<h3>_env.cmd</h3>
+<p>Every launcher calls it. It puts <code>agents\bin</code>, <code>agents\venv\Scripts</code> and radare2's <code>bin</code> on PATH, and points
+<code>XDG_*</code> (OpenCode's config, data and sessions), <code>UV_CACHE_DIR</code> and <code>npm_config_cache</code> into <code>agents\</code>,
+so nothing lands in the user profile. Qwen Code ignores XDG and still uses <code>%USERPROFILE%\.qwen</code>.</p>
+<h3>OpenCode configs</h3>
+<p>Selected per launcher via <code>OPENCODE_CONFIG</code>. The provider block (shared by both):</p>
+<pre>"provider": { "llama": { "npm": "@ai-sdk/openai-compatible", "name": "Local llama.cpp",
+  "options": { "baseURL": "http://127.0.0.1:8080/v1", "apiKey": "local" },
+  "models": { "qwen4-35b-a3b": { "tool_call": true, "reasoning": true, "limit": { "context": 131072, "output": 32768 } } } } },
+"model": "llama/qwen4-35b-a3b", "share": "disabled", "autoupdate": false</pre>
+<div class="box warn"><p><code>limit.context</code> is static (131072). If you run a smaller tier (32k/64k), OpenCode may send more than the server holds and get a
+context error. Raise the RAM limit for agent work, or lower this value.</p></div>
+<h3>Recipe: add an MCP server to the RE agent</h3>
+<pre>// agents\opencode-re.json → "mcp"
+"my-mcp": {
+  "type": "local",
+  "command": ["C:/path/to/local-llm/agents/venv/Scripts/python.exe", "C:/path/to/local-llm/agents/mcp/my-mcp/server.py"],
+  "environment": { "MY_VAR": "1" },
+  "enabled": true
+}</pre>
+<p>Install Python deps into the venv with uv:</p>
+<pre>$env:UV_CACHE_DIR='agents\.uv-cache'; $env:UV_PYTHON_INSTALL_DIR='agents\python'; $uv='tools\uv\uv.exe'
+& $uv pip install --python agents\venv\Scripts\python.exe &lt;package&gt;</pre>
+<p>Check: <code>opencode-re mcp list</code> in an Agent Shell shows <code>✓ connected</code>. Keep the number of enabled MCP tools small: every tool
+description costs context and makes a local model's tool choice less reliable. ghidra-mcp loads tool groups lazily (<code>--lazy</code>, default groups
+<code>listing,function,program</code>).</p>
+<h3>Headless Ghidra (agents\ghidra-headless.ps1)</h3>
+<p>Builds a classpath from <code>Ghidra\{Framework,Features,Processors}\*\lib\*.jar</code> + the GhidraMCP jar, passed through <code>$env:CLASSPATH</code>
+(too long for a command line), and runs <code>com.xebyte.headless.GhidraMCPHeadlessServer --bind 127.0.0.1 --port 8089</code> with <code>-Xmx6g</code>.
+Settings, cache, temp and projects are in <code>tools\ghidra-data</code>. The GUI uses the same dirs via <code>support\launch.properties</code> (original: <code>launch.properties.orig</code>).</p>
+
+<!-- ==================================================================== -->
+<h2 id="recipes">Recipes</h2>
+<h3>Use a different model</h3>
+<ol>
+  <li>Download the GGUF(s) into the model folder, any subfolder (Hugging Face: <code>https://huggingface.co/&lt;repo&gt;/resolve/main/&lt;file&gt;</code>, <code>curl.exe -L -C -</code> resumes),
+      or point the panel's <b>Models</b> card at the folder where they already are.</li>
+  <li>Press <b>Scan</b>, then <b>Use this</b> (or <b>Switch to this</b> while a model runs). No config edits needed: it runs with <code>$ServerArgs</code> and the sampling defaults from its GGUF.</li>
+  <li>Optional, for best results: add a <code>$ModelProfiles</code> entry with the model's recommended sampling flags and anything special
+      (<code>--spec-type draft-mtp</code> only for models with an MTP head; <code>--lazy-mode</code> only matters for models with per-layer embeddings).
+      Close and reopen LLM Server so config.ps1 reloads.</li>
+  <li>Optional: re-measure with <code>memprobe.ps1</code> (it uses the selected model) and set <code>tuned = $true</code> once the tiers and <code>$RamPerf</code> fit.
+      A model with a big KV cache (classic attention) makes context much more expensive.</li>
+</ol>
+<h3>Update llama.cpp</h3>
+<pre># close LLM Server, then:
+$tag = 'b13xxx'
+curl.exe -L -o $env:TEMP\llama.zip "https://github.com/ggml-org/llama.cpp/releases/download/$tag/llama-$tag-bin-win-cuda-13.5-x64.zip"
+Expand-Archive $env:TEMP\llama.zip bin -Force
+Set-Content bin\VERSION.txt $tag
+bin\llama-server.exe --version
+.\dev\smoke-test.ps1 -WithModel</pre>
+<p>Flags get renamed now and then (e.g. <code>--no-mmap</code> → <code>--load-mode</code>). If the server exits at once, read <code>logs\server.log</code> and check <code>llama-server --help</code>.</p>
+<h3>Add or change a server flag</h3>
+<p>Edit <code>$ServerArgs</code> in <code>config.ps1</code> (keep each flag and its value as separate array items) and press <b>Restart</b> in the panel.
+config.ps1 is dot-sourced once, when the panel starts, so a <b>new panel</b> (close and reopen LLM Server) is needed for config changes to load.
+Restart alone reuses the already-loaded <code>$ServerArgs</code>.</p>
+<h3>Change ports</h3>
+<p><code>$Port</code>/<code>$PanelPort</code> in config.ps1; the OpenCode <code>baseURL</code>s; <code>qwen.cmd</code>; <code>smoke-test.ps1</code> (default of <code>-PanelPort</code>); the agent ports in <code>$AgentDefs</code>
+and the <code>--port</code> in <code>opencode-*-web.cmd</code>; the guide.</p>
+
+<!-- ==================================================================== -->
+<h2 id="testing">Testing &amp; benchmarking</h2>
+<table>
+  <tr><th>Script</th><th>Needs</th><th>What it does</th></tr>
+  <tr><td><code>dev\smoke-test.ps1</code></td><td>LLM Server closed, or <code>-PanelPort 18079</code></td><td>Starts a hidden panel (<code>-NoModel -NoBrowser</code>) and checks pages, 403 rules, LAN isolation, planner tiers, clamping, 1M mode,
+      the model scan/select API (with a folder of dummy files), agents validation and shutdown. Restores <code>settings.json</code>. Exit code = number of failures. About 15 s.
+      With <code>-PanelPort 18079</code> it runs on spare ports, for testing a <b>different copy</b> (e.g. a git clone) while your install runs; it refuses to run while the same install's model is loaded, because its panel would stop that server.</td></tr>
+  <tr><td><code>dev\smoke-test.ps1 -WithModel</code></td><td>same</td><td>Also loads the model, checks that the running context matches the plan and that the RAM cap holds, runs the test prompt,
+      then hard-kills the panel and checks that llama-server died (the job object). About 2 min.</td></tr>
+  <tr><td><code>dev\bench.ps1</code></td><td>model running</td><td>Fresh uncached prompt (<code>-PromptKTokens</code>, default 8), <code>-Rounds</code> 3; prints pp/tg/MTP acceptance. Ignore round 1 after a start.</td></tr>
+  <tr><td><code>dev\memprobe.ps1</code></td><td>LLM Server closed</td><td>Own server at <code>-ProbeCtx</code>, optional <code>-CapGB</code>/<code>-Extra</code> flags, prints ws/private/VRAM/sysAvail/speed.</td></tr>
+</table>
+<h3>Manual checklist after bigger changes</h3>
+<ol>
+  <li>Smoke test (with model) passes.</li>
+  <li>Open the panel: Start → Ready, Health check OK, slider move within a tier = "Applies instantly".</li>
+  <li>Agents card: start OpenCode coding → UI opens → ask it to create a file → Stop.</li>
+  <li>Close the Local LLM window → Task Manager shows no <code>llama-server</code>, <code>node</code>/<code>opencode</code> or Ghidra <code>java</code>.</li>
+</ol>
+
+<!-- ==================================================================== -->
+<h2 id="debug">Debugging</h2>
+<table>
+  <tr><th>Symptom</th><th>Look at</th></tr>
+  <tr><td>Model won't load</td><td><code>logs\server.log</code>. "CUDA error: out of memory" = VRAM taken by something else, or <code>--fit</code> disabled by an <code>-ot</code>.
+      For placement details add <code>'-lv', 4</code> to <code>$ServerArgs</code>: look for <code>common_params_fit_impl</code> and <code>memory breakdown</code> lines.</td></tr>
+  <tr><td>Panel API error</td><td>The console window logs actions; failing requests return <code>{"error": "…"}</code>. Run <code>panel.ps1</code> manually in a terminal to see exceptions.</td></tr>
+  <tr><td>Agent tool won't start</td><td><code>logs\agent-&lt;id&gt;.log</code> and <code>.err</code>; try the launcher by hand in an Agent Shell.</td></tr>
+  <tr><td>Ghidra headless: "TCP listener did not start"</td><td>Java's temp/unix-domain dir must be writable: <code>-Djava.io.tmpdir</code> and <code>-Djdk.net.unixdomain.tmpdir</code> point at <code>tools\ghidra-data\temp</code>.</td></tr>
+  <tr><td>MCP server not connecting</td><td><code>opencode-re mcp list</code>; r2mcp prints nothing and exits if radare2's <code>bin</code> isn't on PATH.</td></tr>
+  <tr><td>Speed numbers look wrong</td><td>The first request after a start is cold (SSD); use <code>bench.ps1</code> round 2+. Check the RAM cap in the panel.</td></tr>
+</table>
+
+<!-- ==================================================================== -->
+<h2 id="gotchas">Gotchas</h2>
+<h3>Windows PowerShell 5.1</h3>
+<ul>
+  <li><b>Request bodies are sent as Latin-1.</b> Send <code>[Text.Encoding]::UTF8.GetBytes($json)</code> with <code>charset=utf-8</code>, or llama-server rejects non-ASCII ("ill-formed UTF-8").</li>
+  <li><b>Unquoted <code>-Dfoo.bar=x</code> native args are split at the dot.</b> Quote them: <code>'-Dapplication.name=GhidraMCP'</code>.</li>
+  <li><b>Nested arrays serialize as <code>{"value":[…],"Count":n}</code></b> in <code>ConvertTo-Json</code>. Use arrays of hashtables.</li>
+  <li><b><code>2&gt;$null</code> on a native command</b> still raises an error under <code>$ErrorActionPreference='Stop'</code>. Redirect inside <code>cmd /c "… &gt;nul 2&gt;&amp;1"</code>.</li>
+  <li><b>Dot-sourcing <code>config.ps1</code> defines <code>$Ctx</code>, <code>$Port</code>, …</b> and overwrites same-named parameters of the calling script (that's why memprobe uses <code>$ProbeCtx</code>).</li>
+  <li><b><code>Get-Process</code> may list a just-killed process</b> for a moment: <code>Get-ServerProcess</code> filters <code>HasExited</code>, and Stop waits for the port to be free.</li>
+  <li><b><code>Set-Content -Encoding utf8</code> writes a BOM.</b> Fine for PowerShell and <code>ConvertFrom-Json</code>; use <code>-Encoding ascii</code> for .cmd files.</li>
+</ul>
+<h3>llama.cpp / model</h3>
+<ul>
+  <li><code>--fit</code> aborts if any tensor override (<code>-ot</code>) is set. Let it place the experts.</li>
+  <li>The <code>*_tokens_seconds</code> gauges in <code>/metrics</code> reset on every read. Use the <code>*_total</code> counters.</li>
+  <li>An explicit <code>-np</code> without <code>-kvu</code> splits the context per slot (2 × 64k instead of a shared 128k).</li>
+  <li>With mmap, the process working set includes mapped file pages. Task Manager's "Memory" column (private working set) shows much less than the real footprint.</li>
+</ul>
+<h3>Windows / environment</h3>
+<ul>
+  <li>HttpListener on <code>http://127.0.0.1:port/</code> may need a URL ACL; the panel falls back to <code>localhost</code> only.</li>
+  <li>VPNs and virtual switches add adapters. The panel picks the LAN IP from physical, up adapters, wired first.</li>
+  <li>OpenCode 1.19 honors <code>XDG_*</code> on Windows; Qwen Code doesn't.</li>
+</ul>
+
+<!-- ==================================================================== -->
+<h2 id="versions">Versions (December 2026)</h2>
+<table>
+  <tr><td>llama.cpp</td><td>b13083 (1.1.1-dev, commit 866dc60a3), CUDA 13.5 Windows build</td></tr>
+  <tr><td>Model</td><td>unsloth/Qwen4-35B-A3B-GGUF, UD-Q4_K_XL (shard 1: 23.0 GB, shard 2 / engram: 10.7 GB)</td></tr>
+  <tr><td>OpenCode / Qwen Code</td><td>1.19.6 / 0.29.7 (Node 24.19)</td></tr>
+  <tr><td>Ghidra / GhidraMCP</td><td>12.2 (Java 25) / bethington ghidra-mcp 7.1.0</td></tr>
+  <tr><td>x64dbg / x64dbgMCP</td><td>snapshot 2026-05-27 / Wasdubya build1.1</td></tr>
+  <tr><td>radare2 / r2mcp</td><td>6.2.6 / 1.9.0</td></tr>
+  <tr><td>Python (bridges)</td><td>3.13 (uv-managed, <code>agents\python</code>)</td></tr>
+  <tr><td>Hardware</td><td>Ryzen 7 7800X3D, 32 GB RAM, RTX 4070 12 GB (driver 621.47), models on SATA SSD (D:)</td></tr>
+</table>
+</main>
+</div>
+<script>
+// copy buttons on code blocks
+document.querySelectorAll('pre').forEach(pre => {
+  const b = document.createElement('button'); b.className = 'copy'; b.textContent = 'Copy';
+  b.onclick = () => {
+    const c = pre.cloneNode(true); c.querySelector('.copy').remove();
+    navigator.clipboard.writeText(c.textContent.trim()); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200);
+  };
+  pre.appendChild(b);
+});
+// section filter: hides nav links and sections that don't contain the text
+const f = document.getElementById('filter');
+f.addEventListener('input', () => {
+  const q = f.value.trim().toLowerCase();
+  const sections = [...document.querySelectorAll('main h2')];
+  sections.forEach((h, i) => {
+    const els = []; let n = h;
+    while ((n = n.nextElementSibling) && n.tagName !== 'H2') els.push(n);
+    const hit = !q || (h.textContent + els.map(e => e.textContent).join(' ')).toLowerCase().includes(q);
+    [h, ...els].forEach(e => e.classList.toggle('hide', !hit));
+  });
+  document.querySelectorAll('#toc a').forEach(a => {
+    const t = document.querySelector(a.getAttribute('href'));
+    a.classList.toggle('hide', !!t && t.classList.contains('hide'));
+  });
+});
+// links to the other doc: /guide when served by the panel, guide.html when opened from disk
+if (location.protocol.startsWith('http')) document.querySelectorAll('a[href="guide.html"]').forEach(a => a.href = '/guide');
+document.addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== f) { e.preventDefault(); f.focus(); } });
+</script>
+</body>
+</html>

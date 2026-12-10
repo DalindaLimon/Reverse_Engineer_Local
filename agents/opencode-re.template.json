@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "llama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Local llama.cpp",
+      "options": { "baseURL": "http://127.0.0.1:8080/v1", "apiKey": "local" },
+      "models": {
+        "qwen4-35b-a3b": {
+          "name": "Qwen4 35B A3B (local)",
+          "tool_call": true,
+          "reasoning": true,
+          "limit": { "context": 131072, "output": 32768 }
+        }
+      }
+    }
+  },
+  "model": "llama/qwen4-35b-a3b",
+  "small_model": "llama/qwen4-35b-a3b",
+  "share": "disabled",
+  "autoupdate": false,
+  "mcp": {
+    "ghidra": {
+      "type": "local",
+      "command": ["__ROOT__/agents/venv/Scripts/bridge-mcp-ghidra.exe", "--transport", "stdio"],
+      "environment": { "GHIDRA_MCP_URL": "http://127.0.0.1:8089" },
+      "enabled": true
+    },
+    "radare2": {
+      "type": "local",
+      "command": ["__ROOT__/agents/mcp/r2mcp/r2mcp.exe"],
+      "enabled": true
+    },
+    "x64dbg": {
+      "type": "local",
+      "command": ["__ROOT__/agents/venv/Scripts/python.exe", "__ROOT__/agents/mcp/x64dbg-mcp/x64dbg.py", "--serve"],
+      "enabled": false
+    },
+    "ida": {
+      "type": "local",
+      "command": ["__ROOT__/agents/venv/Scripts/ida-pro-mcp.exe"],
+      "enabled": false
+    }
+  }
+}
