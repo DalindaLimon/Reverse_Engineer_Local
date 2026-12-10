@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" alt="" width="72" align="right">
+
 # Local LLM
 
 **A local AI setup without the busywork.** Instead of downloading llama.cpp, a model, agents and reverse-engineering
@@ -148,6 +150,7 @@ moving within a tier applies instantly, and crossing to another tier restarts th
 | `Agent Shell.bat`, `agents\` | Agent launchers and OpenCode configs |
 | `docs\` | User guide and developer docs |
 | `dev\` | `smoke-test.ps1`, `bench.ps1`, `memprobe.ps1` |
+| `assets\icon.svg` | The panel's tab icon (the panel embeds it and recolors it to your theme) |
 
 The model, llama.cpp and every downloaded tool are **not** in the repository. The installer fetches them, and `.gitignore`
 keeps them, your `settings.json` and the LAN `api-key.txt` out of git.
@@ -182,4 +185,4 @@ The installer downloads these from their official release pages. Each keeps its 
 
 ## License
 
-No license has been chosen yet. Until one is added, all rights are reserved by the author.
+[GNU General Public License v3.0](LICENSE). The third-party software the installer downloads keeps its own licenses (see Credits).

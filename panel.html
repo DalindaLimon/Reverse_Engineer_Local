@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <title>Local LLM control</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Tab icon: three blocks on a diagonal (assets/icon.svg). Repainted in the chosen theme's colors by paintFavicon(). -->
+<link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171a21'/%3E%3Crect x='4' y='20' width='8' height='8' rx='1.8' fill='%237ea6ff' fill-opacity='.45'/%3E%3Crect x='12' y='12' width='8' height='8' rx='1.8' fill='%237ea6ff' fill-opacity='.72'/%3E%3Crect x='20' y='4' width='8' height='8' rx='1.8' fill='%237ea6ff'/%3E%3C/svg%3E">
 <script>
 // Apply the saved colors / look / spacing before first paint (no flash). Shared with /guide and /dev.
 (function () {
@@ -319,7 +321,17 @@ function buildAppear() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('appPop').hidden) { $('appPop').hidden = true; $('appBtn').setAttribute('aria-expanded', 'false'); $('appBtn').focus(); } });
   syncAppear();
 }
+// Tab icon in the current theme: card color tile, three accent blocks rising on a diagonal (faint → full).
+function paintFavicon() {
+  const cs = getComputedStyle(document.documentElement);
+  const tile = cs.getPropertyValue('--panel').trim() || '#171a21', acc = cs.getPropertyValue('--accent').trim() || '#7ea6ff';
+  const r = /\blk-terminal\b/.test(document.documentElement.className) ? 0 : /\blk-sharp\b/.test(document.documentElement.className) ? 3 : 7;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="${r}" fill="${tile}"/>`
+    + [[4, 20, .45], [12, 12, .72], [20, 4, 1]].map(([x, y, o]) => `<rect x="${x}" y="${y}" width="8" height="8" rx="${r ? 1.8 : 0}" fill="${acc}" fill-opacity="${o}"/>`).join('') + '</svg>';
+  $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
 function syncAppear() {
+  paintFavicon();
   [['appThemes', 'th'], ['appLooks', 'lk'], ['appSpaces', 'sp']].forEach(([box, pre]) =>
     $(box).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cur(pre)))));
 }
@@ -412,6 +424,7 @@ function render(s) {
   const labels = { ready: 'Ready', loading: 'Loading model…', stopped: 'Stopped', crashed: 'Stopped unexpectedly', offline: 'Off: run LLM Server.bat' };
   $('pill').className = 'pill ' + state;
   $('state').textContent = labels[state] || state;
+  document.title = 'Local LLM · ' + ({ ready: 'Ready', loading: 'Loading…', stopped: 'Stopped', crashed: 'Stopped unexpectedly', offline: 'Off' }[state] || state);
   const running = state === 'ready' || state === 'loading';
   $('stateSub').textContent = state === 'ready' ? `port ${s.port} · ${s.mode === 'lan' ? 'shared on LAN' : 'this PC only'} · pid ${s.pid} · up ${fmtUp(s.uptime_s)}`
     : state === 'loading' ? `Loading… ${fmtUp(s.uptime_s)} elapsed` : state === 'crashed' ? 'The model stopped on its own: see the server log below.' : state === 'offline' ? 'The panel is not running.' : 'Press Start to load the model.';
